@@ -78,7 +78,7 @@ em{font-style:normal;font-size:10px;padding:1px 5px;border-radius:4px;background
 <div id="wsMain"><div id="wsStats"></div><div id="wsSide"><div id="wsTabs"><button data-t="build">BUILD</button><button data-t="print">PRINT</button><button data-t="upgrade">UPGRADE</button></div><div id="wsPanel"></div></div></div>
 <button id="wsGo">GO OUT AND SHOOT</button><div id="wsToast"></div></div>
 <div id="intro"><h1>GHOST GUN</h1><div style="opacity:.6;letter-spacing:4px;font-size:11px">PLAYTEST 01 · RANGE DAY</div>
-<p>Print parts on the bench, bolt them into a rifle, then go out to the ridge. Every part changes how it shoots, and parts wear out and break. Kills pay in filament.<br><br>Drag to aim. Put the reticle on him and tap <b>LASE</b> to dial the range. Hold <b>HOLD BREATH</b> to steady the scope, then <b>FIRE</b>.<br>Wind pushes the round. Head, neck and chest kill. Gut and legs put him down. Desktop: drag, Space fires, Shift holds breath, R lases, wheel zooms.</p>
+<p>Print parts on the bench, bolt them into a rifle, then go out to the ridge. Every part changes how it shoots, and parts wear out and break. Kills pay in filament.<br><br>Drag to aim. Put the reticle on him and tap <b>LASE</b> to dial the range. Hold <b>HOLD BREATH</b> to steady the scope, then <b>FIRE</b>.<br>Wind pushes the round. Head, neck and chest kill. Gut and legs put him down. Desktop: drag, Space fires, Shift holds breath, R lases, wheel or + / - zooms.</p>
 <div id="load">LOADING…</div></div>
 <script>
 // stop iOS Safari double-tap and pinch zoom
@@ -5412,7 +5412,9 @@ holdBtn('bKC',()=>{KC.on=!KC.on;$('bKC').textContent='KILLCAM '+(KC.on?'ON':'OFF
 holdBtn('bNext',()=>{for(const p of people)if(p.dead||p.wounded){spawnNext();return;}HUD.msg('HE IS STILL OUT THERE');});
 addEventListener('keydown',e=>{audio();if(e.code==='Space'||e.code==='KeyF'){if(mode==='killcam')KC.skip=true;else fire();}if(e.code==='ShiftLeft'||e.code==='ShiftRight')P.hold=true;if(e.code==='KeyR')$('bLase').dispatchEvent(new Event('pointerdown'));});
 addEventListener('keyup',e=>{if(e.code==='ShiftLeft'||e.code==='ShiftRight')P.hold=false;});
-addEventListener('wheel',e=>{P.mag=THREE.MathUtils.clamp(P.mag-(e.deltaY>0?1:-1),GUN.zmin,GUN.zmax);drawReticle();},{passive:true});
+addEventListener('wheel',e=>{e.preventDefault();P.mag=THREE.MathUtils.clamp(P.mag-(e.deltaY>0?1:-1),GUN.zmin,GUN.zmax);drawReticle();},{passive:false});
+// desktop: ctrl/cmd + / - and +/- keys zoom the scope, not the page
+addEventListener('keydown',e=>{if(['Equal','Minus','NumpadAdd','NumpadSubtract','Digit0'].includes(e.code)){e.preventDefault();if(e.code==='Digit0')return;const b=$(e.code==='Equal'||e.code==='NumpadAdd'?'bIn':'bOut');b.dispatchEvent(new Event('pointerdown'));b.dispatchEvent(new Event('pointerup'));}},{capture:true});
 function updTop(){$('zero').textContent=(AUTO&&GUN.lase?'AUTO ':'ELEV ')+zero+' m';$('magv').textContent=P.mag+'x';}
 
 // ---------- loop ----------
