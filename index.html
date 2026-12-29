@@ -5,7 +5,7 @@
 <title>GHOST GUN - playtest</title>
 <meta name="claude:search" content="A first-person 3D sniper game with a 3D-printer workbench. You print janky rifle parts, fit them into a build that changes how it shoots, then look through a rifle scope from a desert ridge at a walled compound, laser the range, hold your breath and fire at walking men. Bullets travel with drop and wind, and hits trigger ragdoll deaths, slow-motion killcams and graphic gore.">
 <style>
-html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:ui-monospace,Menlo,Consolas,monospace;color:#e8e2d4}
+html,body{-webkit-text-size-adjust:100%;margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:ui-monospace,Menlo,Consolas,monospace;color:#e8e2d4}
 #wrap,canvas{position:fixed;inset:0}
 #ret{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #scope{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0,rgba(0,0,0,0) calc(min(47vw,47vh) - 6px),rgba(0,0,0,.85) calc(min(47vw,47vh) - 1px),#000 calc(min(47vw,47vh) + 2px))}
@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #lungw{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 22px);width:120px;height:4px;background:#333;pointer-events:none}
 #lung{height:100%;width:100%;background:#ddd}
 #btns{position:fixed;inset:0;pointer-events:none;transition:opacity .3s}
-.b{position:absolute;pointer-events:auto;background:rgba(20,18,15,.55);border:1px solid rgba(232,226,212,.35);color:#e8e2d4;border-radius:10px;font:600 12px ui-monospace,Menlo,monospace;letter-spacing:1px;display:flex;align-items:center;justify-content:center;touch-action:none}
+.b{-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;position:absolute;pointer-events:auto;background:rgba(20,18,15,.55);border:1px solid rgba(232,226,212,.35);color:#e8e2d4;border-radius:10px;font:600 12px ui-monospace,Menlo,monospace;letter-spacing:1px;display:flex;align-items:center;justify-content:center;touch-action:none}
 .b.on{background:rgba(200,60,40,.55)}
 #bFire{right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 10px);width:92px;height:92px;border-radius:50%;font-size:15px;border-color:rgba(255,120,100,.6)}
 #bBreath{left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 10px);width:92px;height:92px;border-radius:50%}
@@ -80,6 +80,12 @@ em{font-style:normal;font-size:10px;padding:1px 5px;border-radius:4px;background
 <div id="intro"><h1>GHOST GUN</h1><div style="opacity:.6;letter-spacing:4px;font-size:11px">PLAYTEST 01 · RANGE DAY</div>
 <p>Print parts on the bench, bolt them into a rifle, then go out to the ridge. Every part changes how it shoots, and parts wear out and break. Kills pay in filament.<br><br>Drag to aim. Put the reticle on him and tap <b>LASE</b> to dial the range. Hold <b>HOLD BREATH</b> to steady the scope, then <b>FIRE</b>.<br>Wind pushes the round. Head, neck and chest kill. Gut and legs put him down. Desktop: drag, Space fires, Shift holds breath, R lases, wheel zooms.</p>
 <div id="load">LOADING…</div></div>
+<script>
+// stop iOS Safari double-tap and pinch zoom
+(function(){let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<400)e.preventDefault();last=n;},{passive:false});
+for(const ev of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});})();
+</script>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -4662,7 +4668,7 @@ const PARTS=[
 ];
 const PART=Object.fromEntries(PARTS.map(p=>[p.id,p]));
 const FILS=[
- {id:'scrap',name:'SCRAP PLA',cost:1,dur:0.6,warp:0.1,col:()=>['#e8452f','#2fa4e8','#e8d02f','#36c56b','#f07ad6','#f2f2f2'][(Math.random()*6)|0]},
+ {id:'scrap',name:'SCRAP PLA',cost:1,dur:0.85,warp:0.1,col:()=>['#e8452f','#2fa4e8','#e8d02f','#36c56b','#f07ad6','#f2f2f2'][(Math.random()*6)|0]},
  {id:'tough',name:'TOUGH BLEND',cost:2,dur:1,warp:0,col:()=>'#3b3f44',unlock:2},
  {id:'carbon',name:'CARBON MIX',cost:4,dur:1.6,warp:-0.1,col:()=>'#1c1d1f',unlock:5},
  {id:'resin',name:'BLACK RESIN',cost:7,dur:2.3,warp:-0.18,col:()=>'#0b0b0c',unlock:9},
@@ -4704,7 +4710,7 @@ function stats(){const g={cyc:0,jam:0,v0:0,spr:0,pel:1,pow:1,rec:1,sway:1,hold:1
     if(it.q==='warp'&&p.slot==='opt')g.optOff=it.bend*40;}
   g.cyc=Math.max(0.25,g.cyc);g.jam=Math.min(0.5,g.jam);return g;}
 function wearShot(){const out=[];for(const it of equipped()){if(it.hp<=0)continue;const p=PART[it.id];const f=FILS.find(x=>x.id===it.fil);
-  const dur=p.s.dur*f.dur*QUAL[it.q].m;if(dur>900)continue;it.hp-=100/dur*rnd(0.7,1.3);if(it.hp<=0){it.hp=0;out.push(p);}}save();return out;}
+  const dur=p.s.dur*3*f.dur*QUAL[it.q].m;if(dur>900)continue;it.hp-=100/dur*rnd(0.7,1.3);if(it.hp<=0){it.hp=0;out.push(p);}}save();return out;}
 function pay(kind,dist,mult){const v={head:110,kill:75,wound:25}[kind]||0;const bonus=Math.round(v*Math.max(0,(dist-150)/300));const tot=Math.round((v+bonus)*(mult||1));S.g+=tot;
   if(kind==='head'||kind==='kill'){S.kills++;if(kind==='head')S.heads++;S.rank=Math.min(10,Math.floor(Math.sqrt(S.kills*1.6)));}save();return tot;}
 
@@ -4805,7 +4811,7 @@ function render(){const g=stats();$('wsG').textContent=S.g+' g filament';$('wsRa
     const owned=S.inv.filter(i=>PART[i.id].slot===sel);const sn=SLOTS.find(s=>s[0]===sel);
     h+=`<div class="wsub">${sn[1]}: ${sn[2]}</div>`+(owned.length?owned.map(it=>{const p=PART[it.id];const eqd=S.eq[sel]===it.n;
       return `<div class="witem ${eqd?'eq':''}"><div><b>${p.name}</b> <small style="color:${it.col}">■</small> <small>${FILS.find(f=>f.id===it.fil).name} · ${QUAL[it.q].n}</small> ${hpTag(it)}<p>${p.desc}</p></div>
-      <div class="wbtns">${eqd?'<span class="weq">FITTED</span>':`<button data-eq="${it.n}">FIT</button>`}${it.hp<100&&p.s.dur<900?`<button data-fix="${it.n}">TAPE ${fixCost(it)}g</button>`:''}${!eqd?`<button data-scrap="${it.n}">SCRAP</button>`:''}</div></div>`;}).join(''):'<div class="wsub">Nothing printed for this slot yet.</div>');}
+      <div class="wbtns">${eqd?'<span class="weq">FITTED</span>':`<button data-eq="${it.n}">FIT</button>`}${it.hp<100&&p.s.dur<900?`<button data-fix="${it.n}">TAPE ${fixCost(it)?fixCost(it)+'g':'FREE'}</button>`:''}${!eqd?`<button data-scrap="${it.n}">SCRAP</button>`:''}</div></div>`;}).join(''):'<div class="wsub">Nothing printed for this slot yet.</div>');}
   if(tab==='print'){const pr=S.printing;
     h+=`<div class="wsub">FILAMENT: ${FILS.map(f=>{const lock=(f.unlock||0)>S.rank;return `<button class="wfil ${S.fil===f.id?'on':''}" ${lock?'disabled':''} data-fil="${f.id}">${f.name}${lock?' (rank '+f.unlock+')':' x'+f.cost}</button>`;}).join('')}</div>`;
     if(pr)h+=`<div class="wprog"><b>PRINTING ${PART[pr.id].name}</b><span class="wbar big"><i style="width:${Math.min(100,pr.t/pr.T*100)}%"></i></span></div>`;
@@ -4816,11 +4822,11 @@ function render(){const g=stats();$('wsG').textContent=S.g+' g filament';$('wsRa
   $('wsPanel').innerHTML=h;}
 function pcost(p){return Math.round(p.g*FILS.find(f=>f.id===S.fil).cost);}
 function ptime(p){return (3+p.g/30)*Math.pow(0.7,lvl('speed'));}
-function fixCost(it){return Math.max(5,Math.round((100-it.hp)*0.6*Math.pow(0.6,lvl('tape'))));}
+function fixCost(it){if(S.g<60)return 0;return Math.max(3,Math.round((100-it.hp)*0.25*Math.pow(0.6,lvl('tape'))));}
 function click(e){const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.t){tab=d.t;}else if(d.slot){sel=d.slot;}
   else if(d.eq){S.eq[sel]=+d.eq;rebuildGun();toast('FITTED');}
-  else if(d.fix){const it=S.inv.find(i=>i.n===+d.fix);const c=fixCost(it);if(S.g>=c){S.g-=c;it.hp=Math.min(100,it.hp+60);rebuildGun();toast('TAPED UP');}}
+  else if(d.fix){const it=S.inv.find(i=>i.n===+d.fix);const c=fixCost(it);if(S.g>=c){S.g-=c;it.hp=100;rebuildGun();toast(c?'TAPED UP':'FREE TAPE (YOU\'RE BROKE)');}}
   else if(d.scrap){const i=S.inv.findIndex(x=>x.n===+d.scrap);const it=S.inv[i];S.g+=Math.round(PART[it.id].g*0.25);S.inv.splice(i,1);toast('SCRAPPED');}
   else if(d.fil){S.fil=d.fil;}
   else if(d.print){const p=PART[d.print];const c=pcost(p);if(S.g>=c&&!S.printing){S.g-=c;S.printing={id:p.id,fil:S.fil,t:0,T:ptime(p)};startPrintVis(p.id,S.fil);toast('PRINTING '+p.name);}}
@@ -4874,7 +4880,7 @@ const scene=new THREE.Scene();
 const FOG=new THREE.Color(0xb3ae9f);
 scene.fog=new THREE.FogExp2(new THREE.Color(0.8,0.74,0.64),0.00018);
 const camera=new THREE.PerspectiveCamera(5,1,0.3,4000);
-const EYE=new V3(0,21,40);
+const EYE=new V3(0,21,-165);
 camera.position.copy(EYE);
 
 const hemi=new THREE.HemisphereLight(0xb4c6dc,0x5a4a38,0.12);scene.add(hemi);
@@ -4912,7 +4918,7 @@ function terrainH(x,z){const dx=x-COMP.x,dz=z-COMP.z;const d=Math.sqrt(dx*dx+dz*
   h=h*f;
   if(z>-215&&z<60)h*=1-0.85*Math.exp(-x*x/(2*90*90));
   // player's ridge
-  const pd=Math.hypot(x-EYE.x,z-EYE.z);h*=1-Math.exp(-pd*pd/(2*40*40));h+=19*Math.exp(-pd*pd/(2*55*55))*(z>EYE.z-60?1:1);
+  const pd=Math.hypot(x-EYE.x,z-EYE.z);h*=1-Math.exp(-pd*pd/(2*30*30));h+=10*Math.exp(-pd*pd/(2*30*30))*(z>EYE.z-60?1:1);
   // far hills
   const far=THREE.MathUtils.smoothstep(d,500,1100);h+=far*(60+Math.sin(x*0.004)*50+Math.cos(z*0.005)*40);
   return h;}
@@ -5212,7 +5218,7 @@ const bullets=[];
 let zero=100;
 
 // ---------- player / input ----------
-const P={yaw:0,pitch:0,mag:6,breath:0,hold:false,holdT:0,lungs:1,tired:0,bolt:0,shots:0,hits:0,kills:0,heads:0,recoil:0,swayX:0,swayY:0};
+const P={yaw:0,pitch:0,mag:10,breath:0,hold:false,holdT:0,lungs:1,tired:0,bolt:0,shots:0,hits:0,kills:0,heads:0,recoil:0,swayX:0,swayY:0};
 {const d=new V3().subVectors(COMP,EYE);P.yaw=Math.atan2(-d.x,-d.z);P.pitch=Math.atan2(d.y+1,Math.hypot(d.x,d.z));}
 let mode='scope';const KC={on:true,t:0,bullet:null,dur:0,cam:new V3(),look:new V3(),impact:null,after:0,fixed:null};
 let timeScale=1;
