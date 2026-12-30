@@ -4336,7 +4336,7 @@ const RADII=[.13,.13,.14,.07,.1,.09,.07,.05,.045,.07,.05,.045,.09,.07,.05,.035,.
 const SELFC=(()=>{const L=[],lim=['LeftForeArm','LeftHand','RightForeArm','RightHand','LeftLeg','LeftFoot','RightLeg','RightFoot'],tor=['Hips','Spine','Spine2'];
   for(const a of lim)for(const b of tor){if(/Leg|Foot/.test(a)&&b==='Hips')continue;L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.92]);}
   for(const [a,b] of [['LeftHand','RightHand'],['LeftForeArm','RightForeArm'],['LeftLeg','RightLeg'],['LeftFoot','RightFoot'],['LeftHand','Head'],['RightHand','Head'],['LeftForeArm','Head'],['RightForeArm','Head'],['LeftHand','LeftLeg'],['RightHand','RightLeg']])L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.9]);return L;})();
-const DAMPB=JN.map(n=>/Hand|ForeArm|Foot|Toe/.test(n)?0.975:/Head/.test(n)?0.985:0.99);
+const DAMPB=JN.map(n=>/^(Hips|Spine|Spine2)$/.test(n)?0.984:/Neck/.test(n)?0.986:/Head/.test(n)?0.99:/Hand|Foot|Toe/.test(n)?0.993:0.991);
 const MASS=[12,10,12,2,4,1,2.5,1.5,.6,2.5,1.5,.6,8,4,1,.3,8,4,1,.3];
 // how hard each joint is held to the pose while he has muscle
 const DW={Hips:1,Spine:1,Spine2:1,Neck:0.8,Head:0.65,HeadTop_End:0.6,LeftArm:0.7,RightArm:0.7,LeftForeArm:0.45,RightForeArm:0.45,LeftHand:0.35,RightHand:0.35,LeftUpLeg:1,RightUpLeg:1,LeftLeg:1,RightLeg:1,LeftFoot:1,RightFoot:1,LeftToeBase:1,RightToeBase:1};
@@ -4371,10 +4371,10 @@ const Gore={
     M.compose(new V3(p.x,(ny==null?0:ny)+0.004+Math.random()*0.003,p.z),q,new V3(s,1,s*rnd(0.7,1.4)));this.splats.setMatrixAt(this.si,M);
     this.splats.setColorAt(this.si,new THREE.Color().setHSL(rnd(0,0.015),0.9,rnd(0.012,0.03)));this.si=(this.si+1)%this.NS;this.splats.count=this.sn;this.splats.instanceMatrix.needsUpdate=true;if(this.splats.instanceColor)this.splats.instanceColor.needsUpdate=true;},
   chunk(p,v,kind,s){const g=this.chunkG[(Math.random()*3)|0];const m=new THREE.Mesh(g,this.chunkM[kind]);m.scale.setScalar(s);m.position.copy(p);m.castShadow=true;scene.add(m);
-    this.chunks.push({m,v:v.clone(),av:new V3(rnd(-15,15),rnd(-15,15),rnd(-15,15)),rest:false,trail:kind!=='bone'});if(this.chunks.length>200){const c=this.chunks.shift();scene.remove(c.m);}},
+    this.chunks.push({kind,m,v:v.clone(),av:new V3(rnd(-15,15),rnd(-15,15),rnd(-15,15)),rest:false,trail:kind!=='bone'});if(this.chunks.length>200){const c=this.chunks.shift();scene.remove(c.m);}},
   update(dt){const M=new THREE.Matrix4(),S=new V3(),Qi=new Q();
     for(let i=0;i<this.N;i++){const d=this.d[i];if(!d.a){M.makeScale(0,0,0);this.drops.setMatrixAt(i,M);continue;}
-      d.v.y-=9.8*dt;d.v.multiplyScalar(1-0.4*dt);d.p.addScaledVector(d.v,dt);
+      d.v.y-=9.8*dt;d.v.multiplyScalar(1-0.6*dt);d.v.x+=rnd(-1,1)*dt*0.8;d.v.z+=rnd(-1,1)*dt*0.8;d.p.addScaledVector(d.v,dt);
       if(d.p.y<0){d.a=false;if(Math.random()<0.7)this.splat(d.p,d.s*rnd(10,22));M.makeScale(0,0,0);this.drops.setMatrixAt(i,M);continue;}
       let hitBox=null;for(const B of BOXES)if(B.containsPoint(d.p)){hitBox=B;break;}
       if(hitBox){d.a=false;if(d.p.y>hitBox.max.y-0.1)this.splat(d.p,d.s*10,hitBox.max.y);else WallSplats.add(d.p,d.s*rnd(6,12),hitBox);M.makeScale(0,0,0);this.drops.setMatrixAt(i,M);continue;}
@@ -4385,9 +4385,9 @@ const Gore={
     for(const c of this.chunks){if(c.rest)continue;c.v.y-=9.8*dt;c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.av.x*dt;c.m.rotation.y+=c.av.y*dt;c.m.rotation.z+=c.av.z*dt;
       if(c.trail&&Math.random()<dt*30)this.drop(c.m.position,_v.copy(c.v).multiplyScalar(0.3),0.006);
       for(const B of BOXES)if(B.containsPoint(c.m.position)){c.v.multiplyScalar(-0.2);c.m.position.addScaledVector(c.v,dt*2);}
-      const gy=c.m.scale.x*0.6;if(c.m.position.y<gy){c.m.position.y=gy;if(Math.abs(c.v.y)>1.5&&c.trail)this.splat(c.m.position,c.m.scale.x*8);c.v.y*=-0.25;c.v.x*=0.5;c.v.z*=0.5;c.av.multiplyScalar(0.5);if(c.v.lengthSq()<0.05)c.rest=true;}}}
+      const gy=c.m.scale.x*0.6;if(c.m.position.y<gy){c.m.position.y=gy;if(Math.abs(c.v.y)>1.5&&c.trail)this.splat(c.m.position,c.m.scale.x*8);if(Math.abs(c.v.y)>1&&c.kind!=='bone'){c.m.scale.y*=Math.max(0.6,1-Math.abs(c.v.y)*0.06);c.m.scale.x*=1.08;c.m.scale.z*=1.08;}c.v.y*=-0.25;c.v.x*=0.5;c.v.z*=0.5;c.av.multiplyScalar(0.5);if(c.v.lengthSq()<0.05)c.rest=true;}}}
 };
-const WallSplats={list:[],add(p,s,B){const m=new THREE.Mesh(new THREE.PlaneGeometry(s,s),Gore.woundM.clone());m.material.color.setHex(0x500505);
+const WallSplats={list:[],add(p,s,B){const m=new THREE.Mesh(new THREE.PlaneGeometry(s,s),Gore.woundM.clone());m.material.color.setHex(0x140101);
   const c=new V3();B.getCenter(c);const dx=Math.min(Math.abs(p.x-B.min.x),Math.abs(B.max.x-p.x)),dz=Math.min(Math.abs(p.z-B.min.z),Math.abs(B.max.z-p.z));
   if(dx<dz){const x=p.x<c.x?B.min.x-0.01:B.max.x+0.01;m.position.set(x,p.y,p.z);m.rotation.y=Math.PI/2;}else{const z=p.z<c.z?B.min.z-0.01:B.max.z+0.01;m.position.set(p.x,p.y,z);}
   m.rotation.z=rnd(0,6);scene.add(m);this.list.push(m);if(this.list.length>220)scene.remove(this.list.shift());}};
@@ -4768,7 +4768,7 @@ Object.assign(Dummy.prototype,{
         for(const s of ['Left','Right']){if(this.broken[s+'Knee'])continue;const hp=P[J[s+'UpLeg']],kn=P[J[s+'Leg']],ft=P[J[s+'Foot']];if(this.piece[J[s+'Foot']]!==this.piece[J[s+'UpLeg']])continue;const mx=(hp.x+ft.x)/2,my=(hp.y+ft.y)/2,mz=(hp.z+ft.z)/2;const d=(kn.x-mx)*fwd.x+(kn.y-my)*fwd.y+(kn.z-mz)*fwd.z;if(d<0.02)kn.addScaledVector(fwd,(0.02-d)*0.5);}}
       if(it>5){this.anatomy(P);if(it%2===0)this.softLimits(P);}
       for(let i=0;i<N;i++){const p=P[i],r=this.rad[i];
-        if(p.y<r){p.y=r;const o=O[i];o.x+=(p.x-o.x)*0.5;o.z+=(p.z-o.z)*0.5;if(o.y<p.y-0.02)o.y=p.y-(p.y-o.y)*0.3;}
+        if(p.y<r){p.y=r;const o=O[i];const fr=FRIC[i]||0.5;o.x+=(p.x-o.x)*fr;o.z+=(p.z-o.z)*fr;if(o.y<p.y-0.02)o.y=p.y-(p.y-o.y)*0.3;}
         for(const B of BOXES){if(p.x>B.min.x-r&&p.x<B.max.x+r&&p.y>B.min.y-r&&p.y<B.max.y+r&&p.z>B.min.z-r&&p.z<B.max.z+r){
           const dxa=p.x-(B.min.x-r),dxb=(B.max.x+r)-p.x,dya=p.y-(B.min.y-r),dyb=(B.max.y+r)-p.y,dza=p.z-(B.min.z-r),dzb=(B.max.z+r)-p.z;const m=Math.min(dxa,dxb,dya,dyb,dza,dzb);
           if(m===dxa)p.x=B.min.x-r;else if(m===dxb)p.x=B.max.x+r;else if(m===dya)p.y=B.min.y-r;else if(m===dyb)p.y=B.max.y+r;else if(m===dza)p.z=B.min.z-r;else p.z=B.max.z+r;
@@ -4859,7 +4859,7 @@ Object.assign(Dummy.prototype,{
   if(this.str)for(let i=0;i<this.str.length;i++)this.str[i]=Math.min(1,this.str[i]+dt*PDCFG.strRecover*(0.35+0.65*this.str[i]));
   const standing=this.alive&&this.conscious&&!this.fallen;this.calm=(this.calm||0)+dt;const cv=this._cv?Math.hypot(this._cv.x,this._cv.z):0;
   if(standing&&this.calm>0.9&&cv<0.35&&(this.cpOff||0)<0.1&&!this.wcatch)this.kin=Math.min(1,(this.kin||0)+dt*0.6);else if(!standing)this.kin=0;else this.kin=Math.max(0,(this.kin||0)-dt*2);
-  if(!this.alive)this.deadTone=Math.max(0,(this.deadTone==null?1:this.deadTone)-dt*1.6);
+  if(!this.alive)this.deadTone=Math.max(0,(this.deadTone==null?1:this.deadTone)-dt*0.9);
   const C=this.wcatch;
   if(C){C.t+=dt;const hp=this.p[J[C.side+'Hand']];if(!C.held&&hp.distanceTo(C.pt)<0.15){C.held=true;sfx('dirt',{vol:0.5,rate:1.4});}
     if(C.t>2.2||!this.alive||!this.conscious||this.fallen||(C.held&&C.t>1.1&&(this.cpOff||0)<0.12))this.wcatch=null;}
@@ -5057,6 +5057,39 @@ Dummy.prototype.buildOrgans=function(){if(this.org)return;const m=orgMats();this
   if((z[3]==='gut'||z[3]==='pelvis')&&kind==='slash'&&(W.sever||Math.random()<0.5)&&this.guts.length<3){const bone=this.rig.joints[z[0]];const C=pt.clone().addScaledVector(ndir,-z[2]*0.9);
     try{const g=new Guts(this,bone,bone,z[0]);g.n=W.sever?20:13;g.p=[];g.o=[];for(let i=0;i<g.n;i++){const q=C.clone().add(new V3(rnd(-.02,.02),-i*0.012,0)).addScaledVector(ndir,-0.01*Math.sin(i/g.n*Math.PI));g.p.push(q);g.o.push(q.clone());}
       g.la=bone.worldToLocal(C.clone());g.lb=bone.worldToLocal(C.clone().addScaledVector(sdir,0.04));g.seg=0.05;this.guts.push(g);sndFlesh(1.1);}catch(e){console.error(e);}}};}
+
+// ---------- ragdoll polish: friction per part, sleeping corpses, clean severs, impact weight, smears, killing-blow slow-mo ----------
+// floor friction: hands and feet grip, the torso slides (fraction of tangential velocity removed per contact substep)
+const FRIC=JN.map(n=>/Hand|Foot|Toe/.test(n)?0.72:/^(Hips|Spine|Spine2)$/.test(n)?0.32:/Head/.test(n)?0.45:0.5);
+// a corpse that has stopped moving goes to sleep (no jitter, less work) until something touches it
+{const SUB=Dummy.prototype.sub;Dummy.prototype.sub=function(h){if(this.sleep)return;return SUB.call(this,h);};
+ const AV=Dummy.prototype.addVel;Dummy.prototype.addVel=function(i,v){this.sleep=false;this.still=0;return AV.call(this,i,v);};
+ const IM=Dummy.prototype.impulse;if(IM)Dummy.prototype.impulse=function(i,v){this.sleep=false;this.still=0;return IM.call(this,i,v);};}
+{const U6=Dummy.prototype.update;Dummy.prototype.update=function(dt){
+  if(this.grab&&this.grab.length){this.sleep=false;this.still=0;}
+  U6.call(this,dt);if(dt<=0)return;
+  const P=this.p,O=this.o;let vmax=0;const bleeding=this.bleed>0.005||this.cuts.length>0||this.wounds.length>2;
+  if(!this._py)this._py=[];if(!this._sm)this._sm=[];for(let i=this._sm.length;i<P.length;i++){this._sm.push(P[i].clone());this._py.push(P[i].y);}
+  let thud=0,thudP=null;
+  for(let i=0;i<P.length;i++){const p=P[i],o=O[i];const vy=(p.y-o.y)*120,vh=Math.hypot(p.x-o.x,p.z-o.z)*120;const v=Math.hypot(vh,vy);if(v>vmax)vmax=v;
+    const r=this.rad[i]||0.05;const onFloor=p.y<r+0.012;
+    // landing: speed into the floor sets how loud and how much blood
+    const fall=(this._py[i]-p.y)/Math.max(dt,1e-3);if(onFloor&&this._py[i]>r+0.03&&fall>1.6){const w=MASS[i]||1;const e=fall*Math.sqrt(w);if(e>thud){thud=e;thudP=p.clone();}}
+    this._py[i]=p.y;
+    // a bleeding body dragged or sliding across the floor leaves smears
+    if(onFloor&&bleeding&&vh>0.35){const L=this._sm[i];if(L.distanceTo(p)>0.07){Gore.splat(p,rnd(0.035,0.06)*(i<NJ&&/Hips|Spine/.test(JN[i])?1.6:1));L.copy(p);}}else this._sm[i].copy(p);}
+  if(thud>3&&thudP){const k=Math.min(1,thud/14);thump(60+rnd(0,25),0.16,0.12+0.35*k);noiseHit(0.1,600,120,0.06+0.2*k,'lowpass');if(this===D)CAM.shake=Math.max(CAM.shake,0.12*k);
+    for(let n=0;n<Math.round(3+8*k);n++)Gore.puff(thudP.clone(),new V3(rnd(-0.6,0.6),rnd(0.1,0.5),rnd(-0.6,0.6)),rnd(0.04,0.1),rnd(0.4,0.8),0.12);
+    if(bleeding)Gore.spray(thudP,new V3(0,0.6,0),Math.round(6+20*k),1.5+2*k,1.2,0.007);}
+  // sleep check
+  if(!this.alive&&this.fallen&&!this.spurts.some(s=>s.t<s.dur)){if(vmax<0.06)this.still=(this.still||0)+dt;else this.still=0;if(this.still>0.7)this.sleep=true;}else{this.sleep=false;this.still=0;}};}
+// severing: the two sides fly apart instead of hanging together
+{const SV=Dummy.prototype.sever;Dummy.prototype.sever=function(Rname,dir){const ok=SV.call(this,Rname,dir);if(!ok)return ok;this.sleep=false;
+  try{const R=J[Rname];const pc=this.piece[R];const main=this.main;const ax=new V3().subVectors(this.p[R],this.p[J[JP[Rname]]]).normalize();const d=(dir||new V3()).clone().setY(0);
+    for(let i=0;i<this.p.length;i++){if(this.piece[i]===pc&&pc!==main){const v=ax.clone().multiplyScalar(1.4).addScaledVector(d,1.2).add(new V3(0,0.6,0));this.o[i].addScaledVector(v,-1/120);}
+      else if(this.piece[i]===main&&i<NJ&&this.p[i].distanceTo(this.p[R])<0.35){this.o[i].addScaledVector(ax,0.5/120);}}}catch(e){}return ok;};}
+// killing blow: a moment of slow motion so you can read it
+{const DI=Dummy.prototype.die;Dummy.prototype.die=function(why,hard){const was=this.alive;const r=DI.call(this,why,hard);if(was&&!this.alive&&typeof SEQ!=='undefined'&&!SEQ.on){KSL=0.55;CAM.shake=Math.max(CAM.shake,0.5);}return r;};}
 
 // ================= GRAPHICS: silhouettes, face shapes, eyes, hair strands, cloth + OIT, bevels, edge wear, weapon blood =================
 const GFX={opt:{smooth:true,hair:'a2c',oit:true,cloth:true},stats:{}};
@@ -5787,7 +5820,8 @@ function drawOverlay(rdt){og.clearRect(0,0,innerWidth,innerHeight);const now=per
 let CSLOW=1;function comboSlow(rdt){let on=false;try{const now=performance.now()/1000;let drawing=false;const m=Math.min(innerWidth,innerHeight);for(const p of PTR.values()){if(p.mode!=='swipe')continue;let L=0;const P=p.path;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(L>0.22*m)drawing=true;}
     on=!SEQ.on&&TS>0.5&&D&&D.alive&&((CMB.n>=2&&now-CMB.t<0.9)||drawing);}catch(e){}
   CSLOW+=((on?0.42:1)-CSLOW)*Math.min(1,rdt*(on?10:3));const v=document.getElementById('vig');if(v&&!SEQ.on)v.style.opacity=((1-CSLOW)/0.58*0.55).toFixed(2);return CSLOW;}
-function tick(rdt){holdCheck();let dt=rdt*TS*comboSlow(rdt);if(hitStop>0){hitStop-=rdt;dt*=0.08;}T+=dt;
+let KSL=0;function killSlow(rdt){if(KSL>0){KSL-=rdt;return KSL>0.15?0.4:1-0.6*Math.max(0,KSL)/0.15;}return 1;}
+function tick(rdt){holdCheck();let dt=rdt*TS*comboSlow(rdt)*killSlow(rdt);if(hitStop>0){hitStop-=rdt;dt*=0.08;}T+=dt;
   COMBO.update(dt,rdt);runLater(dt,rdt);updGrabs(rdt);
   for(const d of dummies)d.update(dt);
   Gore.update(dt);updCamera(rdt);updArms(rdt*(COMBO.on?0.6:1)*Math.max(TS,0.5));
