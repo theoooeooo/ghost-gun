@@ -4449,6 +4449,7 @@ class Dummy{
     const c=Math.cos(this.calYaw),s=Math.sin(this.calYaw);const P=this.Pl;
     for(let i=0;i<NJ;i++){const p=P[i];p.sub(this.srcHip0).multiplyScalar(this.scale);const x=p.x*c+p.z*s,z=-p.x*s+p.z*c;p.x=x;p.z=z;p.add(this.rig.P0[J.Hips]);}
     const hx=P[J.Hips].x-this.rig.P0[J.Hips].x,hz=P[J.Hips].z-this.rig.P0[J.Hips].z;for(const p of P){p.x-=hx;p.z-=hz;}
+    this.upright(P);
     // local frame: facing +f0. build overlays in that frame
     const fw=new V3(Math.sin(this.yaw0),0,Math.cos(this.yaw0)),lf=new V3(fw.z,0,-fw.x).multiplyScalar(this.side);
     const add=(n,v,w)=>{P[J[n]].addScaledVector(v,w);};
@@ -4457,9 +4458,9 @@ class Dummy{
         const elb=sh.clone().addScaledVector(fw,0.12).addScaledVector(lf,0.05*sd).add(new V3(0,-0.24,0));
         P[J[L+'Hand']].lerp(hand,g);P[J[L+'ForeArm']].lerp(elb,g);}
       // slight crouch, chin down
-      for(const n of ['Hips','Spine','Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'])P[J[n]].y-=0.05*g;
+      for(const n of ['Hips','Spine','Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'])P[J[n]].y-=0.02*g;
       for(const n of ['LeftLeg','RightLeg'])P[J[n]].addScaledVector(fw,0.04*g);
-      P[J.Head].addScaledVector(fw,0.02*g);P[J.HeadTop_End].addScaledVector(fw,0.035*g);}
+      P[J.HeadTop_End].addScaledVector(fw,0.01*g);}
     if(this.atk){const A=this.atk;const k=A.t<0.3?A.t/0.3:A.t<0.45?1:Math.max(0,1-(A.t-0.45)/0.3);const ph=A.t<0.3?0:Math.min(1,(A.t-0.3)/0.12);
       const sh=P[J.RightArm];const back=sh.clone().addScaledVector(fw,-0.05).addScaledVector(lf,-0.12).add(new V3(0,0.02,0));const out=sh.clone().addScaledVector(fw,0.62).addScaledVector(lf,0.12).add(new V3(0,0.05,0));
       const hand=back.lerp(out,ph);P[J.RightHand].lerp(hand,k);P[J.RightForeArm].lerp(sh.clone().lerp(hand,0.5).add(new V3(0,-0.08,0)),k);
@@ -4684,7 +4685,7 @@ class Dummy{
 //   str[b]     per-bone strength, knocked down where he's hit and recovered over ~1 s
 const PDCFG={ // kp in 1/s^2, kd in 1/s (critical damping is about 2*sqrt(kp))
   waist:[700,40],neck:[380,24],uarm:[230,17],farm:[150,12],thigh:[820,42],shin:[820,42],foot:[300,20],
-  balanceKp:260,balanceKd:18,kinK:0.07,vmax:16,strRecover:1.1,hitDrop:0.13,lyingTone:0.3,riseTone:1.25};
+  balanceKp:260,balanceKd:18,kinK:0.07,vmax:16,strRecover:1.1,hitDrop:0.09,lyingTone:0.3,riseTone:1.25};
 const PDB=(()=>{const L=[];const b=(id,ch,pv,par,frame,g)=>L.push({id,ch:ch.map(n=>J[n]),pv:J[pv],par,frame,g});
   b('W',['Spine2','Neck','LeftArm','RightArm'],'Spine','pel','chest','waist');
   b('N',['Head','HeadTop_End'],'Neck','chest',null,'neck');
@@ -4732,7 +4733,7 @@ Object.assign(Dummy.prototype,{
           let dx=kp*_e.x-kd*rvx,dy=kp*_e.y-kd*rvy,dz=kp*_e.z-kd*rvz;const wc=this.im[c],ws=wc+wp;
           p.x+=dx*wc/ws;p.y+=dy*wc/ws;p.z+=dz*wc/ws;pv.x-=dx*wp/ws;pv.y-=dy*wp/ws;pv.z-=dz*wp/ws;}}}
     // 3. balance controller: keeps pelvis and chest over the feet while standing / getting up
-    const sw=this.str[PDI.W];const assist=standing?(this.rise?Math.min(1,0.35+this.rise):sw*sw)*this.mus*(this.wcatch&&this.wcatch.held?1.6:1):0;
+    const sw=this.str[PDI.W];const assist=standing?(this.rise?Math.min(1,0.35+this.rise):Math.pow(sw,1.5))*this.mus*(this.wcatch&&this.wcatch.held?1.6:1):0;
     if(assist>0.01){const kp=PDCFG.balanceKp*h*h*assist,kd=PDCFG.balanceKd*h*Math.min(1,assist);const rvx=this.rootV.x*h,rvz=this.rootV.z*h;
       for(const j of [J.Hips,J.Spine,J.Spine2,J.Neck]){if(this.piece[j]!==main)continue;const p=P[j],o=O[j],t=T[j];p.x+=kp*(t.x-p.x)-kd*((p.x-o.x)-rvx);p.y+=kp*(t.y-p.y)-kd*(p.y-o.y)*0.5;p.z+=kp*(t.z-p.z)-kd*((p.z-o.z)-rvz);}}
     // 4. animation blend (kin) and planted feet
@@ -4852,6 +4853,20 @@ Object.assign(Dummy.prototype,{
     if(C.t>2.2||!this.alive||!this.conscious||this.fallen||(C.held&&C.t>1.1&&(this.cpOff||0)<0.12))this.wcatch=null;}
   else if(standing&&(this.cpOff||0)>0.26&&this.calm<1.5){const c=this.findCatch();if(c){this.wcatch=c;HUD.sub&&HUD.sub('CAUGHT THE '+(c.pt.y<1.2?'TABLE':'WALL'));}}
   U0.call(this,dt);};}
+
+// posture: the clip stands with a slump; rebuild an upright spine (pelvis level, chest over hips, head over shoulders)
+Dummy.prototype.upright=function(P){const fw=_d1.set(Math.sin(this.yaw0),0,Math.cos(this.yaw0));const up=new V3(0,1,0);
+  const rot=(pivot,from,to,list)=>{const a=_d2.subVectors(P[from],P[pivot]).normalize();const q=new Q().setFromUnitVectors(a,to);for(const j of list){P[j].sub(P[pivot]).applyQuaternion(q).add(P[pivot]);}};
+  const above=[J.Spine2,J.Neck,J.Head,J.HeadTop_End,J.LeftArm,J.RightArm,J.LeftForeArm,J.RightForeArm,J.LeftHand,J.RightHand];
+  rot(J.Hips,J.Spine,up.clone(),[J.Spine,...above]);
+  rot(J.Spine,J.Neck,up.clone().addScaledVector(fw,0.07).normalize(),above);
+  rot(J.Neck,J.HeadTop_End,up.clone().addScaledVector(fw,0.24).normalize(),[J.Head,J.HeadTop_End]);
+  // shoulders back and down a touch
+  for(const n of ['LeftArm','RightArm'])P[J[n]].addScaledVector(fw,-0.015);};
+// combos: he can't die mid-gesture or mid-sequence (except clean kills like a beheading); the death lands when it ends
+function comboHold(){try{if(SEQ.on)return true;const m=Math.min(innerWidth,innerHeight);for(const p of PTR.values()){if(p.mode!=='swipe')continue;let L=0;const P=p.path;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(L>0.45*m)return true;}}catch(e){}return false;}
+{const D0=Dummy.prototype.die;Dummy.prototype.die=function(why,hard){if(!hard&&this.alive&&comboHold()){this.pendingDie=this.pendingDie||why;if(this.hp<1)this.hp=1;return;}return D0.call(this,why,hard);};
+ const U2=Dummy.prototype.update;Dummy.prototype.update=function(dt){if(this.pendingDie&&!comboHold()){const w=this.pendingDie;this.pendingDie=null;if(this.alive)this.die(w);}if(this.pendingDie&&this.blood<0.31)this.blood=0.31;U2.call(this,dt);};}
 
 // ================= GRAPHICS: silhouettes, face shapes, eyes, hair strands, cloth + OIT, bevels, edge wear, weapon blood =================
 const GFX={opt:{smooth:true,hair:'a2c',oit:true,cloth:true},stats:{}};
@@ -5166,11 +5181,11 @@ function zonePoint(h,out){const z=h.z,d=h.d;out=out||new V3();out.copy(d.p[z[0]]
 
 // ---------- weapons ----------
 const WEAPONS=[
- {id:'fists',name:'HANDS',icon:'✊',blunt:1,tap:1.0,swing:1.0,len:0,heavy:false},
- {id:'knife',name:'KNIFE',icon:'🔪',blade:1,tap:1.0,swing:0.8,len:0.2,heavy:false},
- {id:'pipe',name:'PIPE',icon:'🔧',blunt:1,tap:1.7,swing:2.0,len:0.6,heavy:true},
- {id:'mace',name:'MACE',icon:'🔨',blunt:1,tap:2.4,swing:3.2,len:0.65,heavy:true},
- {id:'katana',name:'KATANA',icon:'🗡',blade:1,sever:1,tap:1.4,swing:2.4,len:0.95,heavy:false}];
+ {id:'fists',name:'HANDS',icon:'✊',blunt:1,tap:0.55,swing:1.0,len:0,heavy:false},
+ {id:'knife',name:'KNIFE',icon:'🔪',blade:1,tap:0.8,swing:0.8,len:0.2,heavy:false},
+ {id:'pipe',name:'PIPE',icon:'🔧',blunt:1,tap:1.15,swing:2.0,len:0.6,heavy:true},
+ {id:'mace',name:'MACE',icon:'🔨',blunt:1,tap:1.5,swing:3.2,len:0.65,heavy:true},
+ {id:'katana',name:'KATANA',icon:'🗡',blade:1,sever:1,tap:1.05,swing:2.4,len:0.95,heavy:false}];
 let W=WEAPONS[0];
 // ---------- first-person arms ----------
 // ---------- first-person arms: the same body, only its arms, driven by IK ----------
@@ -5178,7 +5193,7 @@ const ARMB=/^(Left|Right)(Arm|ForeArm|Hand)/;
 const PA={};
 function makeArms(){const w=new THREE.Group();scene.add(w);const model=THREE.SkeletonUtils.clone(avatarGLTF.scene);w.add(model);
   model.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;
-    if(!/Body|Outfit_Top/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();
+    if(!/Body|Outfit_Top/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();o.material.side=THREE.DoubleSide;
     if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.55;o.material.color.multiplyScalar(0.72);PA.skin=o.material;PA.skin0=o.material.color.clone();}
     const g=o.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,idx=g.index,bones=o.skeleton.bones;const ok=new Uint8Array(si.count);
     for(let v=0;v<si.count;v++){let bw=-1,bi=0;for(let k=0;k<4;k++){const x=GC(sw,v,k);if(x>bw){bw=x;bi=GC(si,v,k);}}ok[v]=ARMB.test(bones[bi].name.replace(/^mixamorig:?/,''))?1:0;}
@@ -5214,7 +5229,8 @@ function makeWeapon(id){const g=new THREE.Group();const steel=new THREE.MeshStan
   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
 const WMESH={};for(const w of WEAPONS)if(w.id!=='fists'){WMESH[w.id]=makeWeapon(w.id);WMESH[w.id].visible=false;camera.add(WMESH[w.id]);}
 function placeWeapon(){const A=arms[1];const m=WMESH[W.id];if(!m||!A.fw)return;const p=A.Wp.clone().addScaledVector(A.fw,0.07).add(new V3(0,-0.012,0));m.position.copy(p);
-  const up=new V3(0,1,0);const ax=A.fw.clone().multiplyScalar(Math.sin(A.pitch||0)).addScaledVector(up,Math.cos(A.pitch||0)).add(new V3(W.len>0.5&&!A.followT?0.45:0.1,0,0)).normalize();const zz=ax.clone().negate();const xx=new V3().crossVectors(A.fw,zz).normalize();if(xx.lengthSq()<1e-4)xx.set(1,0,0);const yy=new V3().crossVectors(zz,xx);_m.makeBasis(xx,yy,zz);m.quaternion.setFromRotationMatrix(_m);}
+  const up=new V3(0,1,0);const ax=A.fw.clone().multiplyScalar(Math.sin(A.pitch||0)).addScaledVector(up,Math.cos(A.pitch||0)).add(new V3(W.len>0.5&&!A.followT?0.45:0.1,0,0)).normalize();
+  {const rest=!A.st&&!(A.followT>0);A.rw=(A.rw||0)+((rest?1:0)-(A.rw||0))*0.18;const RD={katana:[-0.2,0.55,-0.81],pipe:[-0.3,0.78,-0.55],mace:[-0.25,0.82,-0.5],knife:[-0.06,0.12,-1]}[W.id];if(RD)ax.lerp(new V3(...RD).normalize(),A.rw).normalize();m.userData.ax=ax.clone();}const zz=ax.clone().negate();const xx=new V3().crossVectors(A.fw,zz).normalize();if(xx.lengthSq()<1e-4)xx.set(1,0,0);const yy=new V3().crossVectors(zz,xx);_m.makeBasis(xx,yy,zz);m.quaternion.setFromRotationMatrix(_m);}
 function setWeapon(w){W=w;for(const k in WMESH)WMESH[k].visible=k===w.id;HUD.bar();}
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
@@ -5274,7 +5290,7 @@ function contact(h,dir,pw,kind,meta){const d=h.d,z=h.z,zone=z[3];const pt=zonePo
       const zi=ZONES.findIndex(q=>q[4]===d.block.side+'ForeArm');if(zi>=0&&d.piece[ZONES[zi][0]]===d.piece[ZONES[zi][1]]){h={zi,z:ZONES[zi],t:0.6,d,dir:h.dir};pw*=0.6;HUD.sub('BLOCKED');d.block=null;return contact(h,dir,pw,kind,Object.assign({},meta,{unblockable:true,blocked:true}));}}}
   const t=h.t;const heavy=W.heavy,blade=!!W.blade&&kind!=='blunt';const weak=weakAt(h,pt);const close=camera.position.distanceTo(pt)<1.7;
   // momentum into the struck segment
-  const I=pw*(W.id==='fists'?24:heavy?(W.id==='mace'?40:30):blade?7:10);
+  const I=pw*(W.id==='fists'?15:heavy?(W.id==='mace'?40:30):blade?7:10);
   const grp=zone==='head'?[J.Head,J.HeadTop_End]:[z[0],z[1]];let m=0;for(const j of grp)m+=MASS[j];const dv=I/(m+(zone==='head'?2:0));
   if(zone==='head'){d.addVel(J.Head,_v.copy(dir).multiplyScalar(dv));d.addVel(J.HeadTop_End,_v.copy(dir).multiplyScalar(dv*1.15));d.addVel(J.Neck,_v.copy(dir).multiplyScalar(dv*0.4));}
   else{d.addVel(z[0],_v.copy(dir).multiplyScalar(dv*(1.4-0.8*t)));d.addVel(z[1],_v.copy(dir).multiplyScalar(dv*(0.6+0.8*t)));}
@@ -5356,7 +5372,8 @@ function swingTo(p,x,y){const A=arms[1];const nd=new THREE.Vector2(x/innerWidth*
   const depth=(D?camera.position.distanceTo(_v.set(CAM.ctr.x,1,CAM.ctr.z)):1.3)-(W.len*0.55)-0.15;A.follow=toCam(ray.ray.origin.clone().addScaledVector(ray.ray.direction,Math.max(0.35,depth)));A.followT=0.25;}
 function updArms(dt){CAM.lunge=Math.max(0,CAM.lunge-dt*3);
   for(let i=0;i<2;i++){const A=arms[i];let T=(W.id==='fists'||i===0)&&(D&&D.alive&&!D.fallen)?GUARD[i].clone():REST[i].clone();A.curl+=((W.id==='fists'||i===1?1:0.3)-A.curl)*Math.min(1,dt*10);A.pitch=0.5;A.palm=W.id==='fists'||i===0?_v4.set(-0.35*A.side,-1,0).normalize().clone():new V3(-A.side,0,0);
-    if(i===1&&W.id!=='fists'){T.set(0.15,-0.25,-0.45);A.pitch=W.id==='knife'?1.25:0.95;}
+    if(i===1&&W.id!=='fists'){T.set(0.13,-0.27,-0.44);A.pitch=W.id==='knife'?1.25:0.95;}
+    if(i===0&&W.id==='katana'&&!A.grab&&WMESH.katana.userData.ax){T=WMESH.katana.position.clone().addScaledVector(WMESH.katana.userData.ax,-0.105).add(new V3(-0.01,0,0));A.curl=1;A.palm=new V3(1,0,0);}
     if(A.st){const S=A.st;S.t+=dt;const tg=S.h.d?toCam(zonePoint(S.h,new V3()).addScaledVector(S.h.dir,0.04)):S.at;
       const back=T.clone().add(new V3(0,0.04,0.12)).add(S.arc);if(S.t<S.wind){T.lerp(back,S.t/S.wind);}
       else if(S.t<S.wind+S.go){const k=(S.t-S.wind)/S.go;CAM.lunge=Math.max(CAM.lunge,k*(S.mv.big?1.3:1));const mid=back.clone().lerp(tg,0.5).addScaledVector(S.arc,0.8);T=back.clone().lerp(mid,k).lerp(mid.clone().lerp(tg,k),k);if(W.id!=='fists')A.pitch=W.blade?0.5+k*1.0:0.2+k*1.3;if(S.arc.y<-0.1)A.palm=new V3(-A.side*0.3,0,1).normalize();}
@@ -5388,8 +5405,14 @@ function onMove(e){const p=PTR.get(e.pointerId);if(!p)return;const now=performan
         const sd=new V3().copy(camera.up).applyQuaternion(camera.quaternion).multiplyScalar(-dy).add(new V3(1,0,0).applyQuaternion(camera.quaternion).multiplyScalar(dx)).normalize();
         const dir=sd.clone().multiplyScalar(0.85).add(h.dir.clone().multiplyScalar(0.4)).normalize();
         // speed is power, and swipes chained back and forth hit harder
-        let pw=clamp(Math.pow(spd/1.4,1.25),0.5,2.8)*W.swing*(1+Math.min(0.6,(SW.n-1)*0.15))*(p.hits.size>1&&!W.blade?0.6:1);
+        if(p.Q==null){p.Q=swingQuality(p,spd);rateSwing(p.Q);}let pw=(0.25+1.55*Math.pow(p.Q,1.3))*W.swing*(1+Math.min(0.3,(SW.n-1)*0.1))*(p.hits.size>1&&!W.blade?0.6:1);
         if(!p.whoosh){p.whoosh=1;whoosh(spd,W.heavy);}if(SW.n>=2&&p.hits.size===1)HUD.chain(SW.n,W.blade?'SLASH':'SWING');contact(h,dir,pw,W.blade?'slash':'blunt',{sdir:sd});}}}}
+// how good was that swing: speed through the target, a real wind-up before contact, a clean line, still accelerating
+function swingQuality(p,spd){const P=p.path,m=Math.min(innerWidth,innerHeight);let run=0;for(let i=1;i<P.length;i++)run+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);run/=m;
+  const n=Math.min(8,P.length-1);let turn=0,cnt=0;for(let i=P.length-n;i<P.length-1;i++){if(i<1)continue;const a=Math.atan2(P[i][1]-P[i-1][1],P[i][0]-P[i-1][0]),b=Math.atan2(P[i+1][1]-P[i][1],P[i+1][0]-P[i][0]);let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));turn+=Math.abs(d);cnt++;}
+  const wob=cnt?turn/cnt:0;const sF=clamp((spd-0.5)/(W.heavy?2.3:1.9),0,1),wF=clamp(run/(W.heavy?0.34:0.26),0.12,1),lF=clamp(1.15-wob*1.5,0.3,1),aF=clamp(spd/Math.max(0.01,p.vmax||spd),0.5,1);
+  return clamp(Math.pow(sF,1.1)*wF*lF*(0.6+0.4*aF),0,1);}
+function rateSwing(q){const r=q<0.25?'WEAK':q<0.5?'OK':q<0.72?'GOOD':q<0.88?'CLEAN':'PERFECT';HUD.sub(r+' SWING  '+Math.round(q*100)+'%');if(q>=0.88){hitstop(0.09);CAM.shake=Math.max(CAM.shake,0.6);}}
 function onUp(e){const p=PTR.get(e.pointerId);if(!p)return;PTR.delete(e.pointerId);const el=performance.now()-p.t0;
   if(p.mode==='grab'){grabRelease(p);return;}
   if(p.mode==='swipe'){const g=gesture(p);if(g)SEQ.run(g,p);return;}
