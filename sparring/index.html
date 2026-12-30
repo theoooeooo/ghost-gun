@@ -4456,7 +4456,10 @@ class Dummy{
     const g=this.guard;if(g>0){const mid=P[J.LeftArm].clone().add(P[J.RightArm]).multiplyScalar(0.5);for(const L of ['Left','Right']){const sh=P[J[L+'Arm']];const out=sh.clone().sub(mid).setY(0).normalize();const lead=L==='Left'?1:0;
         // fists at cheekbone height, a fist's width apart, lead hand further out; elbows down and in, guarding the ribs
         const hand=sh.clone().addScaledVector(fw,0.26+0.07*lead).addScaledVector(out,-0.07).add(new V3(0,0.2-0.03*lead,0));
-        const elb=sh.clone().addScaledVector(fw,0.1).addScaledVector(out,-0.01).add(new V3(0,-0.2,0));
+        // elbow by two-bone IK with his real bone lengths (an unreachable elbow target made the arms fight and shake)
+        const ua=P[J[L+'ForeArm']].distanceTo(sh),fa=P[J[L+'Hand']].distanceTo(P[J[L+'ForeArm']]);const dv=hand.clone().sub(sh);let dl=dv.length();const mx=(ua+fa)*0.97;if(dl>mx){dv.multiplyScalar(mx/dl);hand.copy(sh).add(dv);dl=mx;}dv.normalize();
+        const xx=(ua*ua-fa*fa+dl*dl)/(2*dl),yy=Math.sqrt(Math.max(0,ua*ua-xx*xx));const pole=new V3(0,-1,0).addScaledVector(out,0.35).addScaledVector(dv,-new V3(0,-1,0).addScaledVector(out,0.35).dot(dv)).normalize();
+        const elb=sh.clone().addScaledVector(dv,xx).addScaledVector(pole,yy);
         P[J[L+'Hand']].lerp(hand,g);P[J[L+'ForeArm']].lerp(elb,g);}
       // slight crouch, chin down
       for(const n of ['Hips','Spine','Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'])P[J[n]].y-=0.02*g;
@@ -4505,10 +4508,15 @@ class Dummy{
     if(this.alert>0)this.alert-=dt;this.guard+=((standing&&this.alert>0?1:0)-this.guard)*Math.min(1,dt*4);
     if(this.clutch!=null)this.clutchT+=dt;
     // facing: turn to the player
-    if(standing&&!this.atk){const want=Math.atan2(camera.position.x-this.root.x,camera.position.z-this.root.z);let d=want-this.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));this.yaw+=clamp(d,-2*dt,2*dt);}
+    if(standing&&!this.atk&&!this.rise){const want=Math.atan2(camera.position.x-this.root.x,camera.position.z-this.root.z);let d=want-this.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
+      // people don't track you like a turret: he lets small angles go, then turns in one eased move (feet step round under him)
+      if(Math.abs(d)>0.45)this.turning=true;else if(Math.abs(d)<0.06)this.turning=false;
+      const tw=this.turning?Math.min(1,(this.turnW||0)+dt*2.5):Math.max(0,(this.turnW||0)-dt*4);this.turnW=tw;const rate=1.5*tw*Math.min(1,Math.abs(d)/0.35);this.yaw+=clamp(d,-rate*dt,rate*dt);}
     // he swings back sometimes
     // hurt and scared: he backs off, keeping his guard up
-    if(standing&&this.hitCount>0&&!this.atk&&(this.hp<70||this.react.gut>0.5)&&!this.grab.length){const ax=this.root.x-camera.position.x,az=this.root.z-camera.position.z,al=Math.hypot(ax,az)||1;if(al<2.4){this.rootV.x+=ax/al*dt*1.1;this.rootV.z+=az/al*dt*1.1;}}
+    if(this.hitCount!==this._hc0){this._hc0=this.hitCount;if(this.hp<70||this.react.gut>0.5)this.retreat=0.55;}
+    if(this.retreat>0)this.retreat-=dt;
+    if(standing&&this.retreat>0&&!this.atk&&!this.grab.length){const ax=this.root.x-camera.position.x,az=this.root.z-camera.position.z,al=Math.hypot(ax,az)||1;if(al<2.0){this.rootV.x+=ax/al*dt*1.1;this.rootV.z+=az/al*dt*1.1;}}
     if(standing&&this.hitCount>0&&!this.grab.length){this.atkT-=dt;if(this.atkT<=0&&!this.atk&&!COMBO.on){this.atk={t:0};this.atkT=rnd(3.5,7);}}
     if(this.atk){this.atk.t+=dt;if(!this.atk.hit&&this.atk.t>0.4){this.atk.hit=true;const hp=this.p[J.RightHand];if(hp.distanceTo(camera.position)<0.55)playerHit();}if(this.atk.t>0.8||!standing)this.atk=null;}
     // balance and stepping
@@ -4840,7 +4848,10 @@ Object.assign(Dummy.prototype,{
     const ph=Math.min(2,Math.floor(r*3)),f=sm(r*3-ph);
     for(let i=0;i<NJ;i++){if(ph===0)T[i].lerpVectors(S.snap[i],S.keys[0][i],f);else if(ph===1)T[i].lerpVectors(S.keys[0][i],S.keys[1][i],f);else T[i].lerp(S.keys[1][i],1-f);}},
   stepRise(dt){const ph=Math.min(2,Math.floor(this.rise*3));const DUR=this.rseq&&this.rseq.kind==='back'?[0.9,0.85,1.0]:[0.9,0.8,1.0];this.rise+=dt/3/DUR[ph];
-    if(this.rise>=2/3&&!this.rfx){this.rfx=true;this.yaw=Math.atan2(this.rseq.F.x,this.rseq.F.z);}
+    if(this.rise>=2/3&&!this.rfx){this.rfx=true;this.yaw=Math.atan2(this.rseq.F.x,this.rseq.F.z);this.rseq.y0=this.yaw;
+      const want=Math.atan2(camera.position.x-this.root.x,camera.position.z-this.root.z);let d=want-this.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));this.rseq.dy=clamp(d,-1.3,1.3);}
+    // he pivots toward you as he stands up instead of standing first and then spinning round
+    if(this.rfx&&this.rseq.dy!=null){const f=clamp((this.rise-2/3)*3,0,1);this.yaw=this.rseq.y0+this.rseq.dy*f*f*(3-2*f);}
     if(this.rise>=1){this.rise=0;this.rfx=false;this.fallen=false;this.downT=0;this.kin=0.3;this.steps=0;const c=this.com(new V3());this.root.set(c.x,0,c.z);this.targets(0,true);for(const F of this.feet){F.pos.copy(this.idealFoot(F));F.st=null;}}},
 });
 // per-frame state around the old update: strength recovery, animation blend, dead tone, wall catching
@@ -5316,11 +5327,14 @@ function contact(h,dir,pw,kind,meta){const d=h.d,z=h.z,zone=z[3];const pt=zonePo
       const zi=ZONES.findIndex(q=>q[4]===d.block.side+'ForeArm');if(zi>=0&&d.piece[ZONES[zi][0]]===d.piece[ZONES[zi][1]]){h={zi,z:ZONES[zi],t:0.6,d,dir:h.dir};pw*=0.6;HUD.sub('BLOCKED');d.block=null;return contact(h,dir,pw,kind,Object.assign({},meta,{unblockable:true,blocked:true}));}}}
   const t=h.t;const heavy=W.heavy,blade=!!W.blade&&kind!=='blunt';const weak=weakAt(h,pt);const close=camera.position.distanceTo(pt)<1.7;
   // momentum into the struck segment
-  const I=pw*(W.id==='fists'?15:heavy?(W.id==='mace'?40:30):blade?7:10);
+  // knockback is earned: weak hits only flinch him, it grows with swing quality and with each hit of a running combo,
+  // so he stays in front of you for the combo instead of flying off on the first blow
+  const cn=typeof CMB!=='undefined'?Math.min(5,CMB.n||1):1;const kb=Math.pow(Math.min(pw,2.2),1.6)*(0.62+0.1*cn)*(SEQ.on?0.8:1);d.lastKb=kb;
+  const I=kb*(W.id==='fists'?10:heavy?(W.id==='mace'?24:18):blade?4.5:7);
   const grp=zone==='head'?[J.Head,J.HeadTop_End]:[z[0],z[1]];let m=0;for(const j of grp)m+=MASS[j];const dv=I/(m+(zone==='head'?2:0));
   if(zone==='head'){d.addVel(J.Head,_v.copy(dir).multiplyScalar(dv));d.addVel(J.HeadTop_End,_v.copy(dir).multiplyScalar(dv*1.15));d.addVel(J.Neck,_v.copy(dir).multiplyScalar(dv*0.4));}
   else{d.addVel(z[0],_v.copy(dir).multiplyScalar(dv*(1.4-0.8*t)));d.addVel(z[1],_v.copy(dir).multiplyScalar(dv*(0.6+0.8*t)));}
-  d.rootV.addScaledVector(_v.set(dir.x,0,dir.z),pw*(heavy?0.9:0.4));d.stun+=Math.min(0.8,pw*(heavy?0.45:0.25)*(zone==='head'?1.6:1));
+  d.rootV.addScaledVector(_v.set(dir.x,0,dir.z),kb*(heavy?0.45:0.2));d.stun+=Math.min(0.6,kb*(heavy?0.28:0.15)*(zone==='head'?1.5:1));
   // the body reacts where it was hurt
   if(zone==='gut'||zone==='pelvis'||weak==='LIVER')d.react.gut=Math.min(1.4,d.react.gut+pw*0.7);if(zone==='head'||zone==='neck')d.react.head=Math.min(1,d.react.head+pw*0.5);
   if(zone==='thigh'||zone==='shin')d.react[z[4].startsWith('Left')?'kL':'kR']=Math.min(1,(d.react[z[4].startsWith('Left')?'kL':'kR'])+pw*0.5);
@@ -5539,8 +5553,11 @@ const LATER=[],RLATER=[];function later(sec,fn){LATER.push({t:sec,fn});}function
 function runLater(dt,rdt){for(const [A,d] of [[LATER,dt],[RLATER,rdt]])for(let i=A.length-1;i>=0;i--){const L=A[i];L.t-=d;if(L.t<=0){A.splice(i,1);L.fn();}}}
 
 function spawn(){if(D&&!D.alive){if(dummies.length>=2){const old=dummies.shift();old.dispose();}}else if(D){D.dispose();dummies.splice(dummies.indexOf(D),1);}
-  const a=CAM.orb;const x=clamp(CAM.ctr.x+(D&&!D.alive?-Math.cos(a)*1.0:0),-2.5,2.5),z=clamp(CAM.ctr.z+(D&&!D.alive?Math.sin(a)*1.0:0),-2.5,2.5);
-  D=new Dummy(x,z,0);D.yaw=Math.atan2(camera.position.x-x,camera.position.z-z);D.targets(0,true);for(let i=0;i<D.p.length;i++){D.p[i].copy(D.T[i]);D.o[i].copy(D.T[i]);}for(const F of D.feet)F.pos.copy(D.T[F.f]);
+  // stand the new one clear of the bodies: pick the spot farthest from every corpse (no more spawning tangled in the last one)
+  let x=CAM.ctr.x,z=CAM.ctr.z;const bodies=dummies.filter(o=>o!==D||!D.alive);if(bodies.length){let best=-1;for(let k=0;k<24;k++){const an=k/24*Math.PI*2;for(const r of [0,1.2,1.6,2.0]){const cx=clamp(CAM.ctr.x+Math.cos(an)*r,-2.3,2.3),cz=clamp(CAM.ctr.z+Math.sin(an)*r,-2.3,2.3);let m=9;for(const o of bodies)for(const n of ['Hips','Head','LeftFoot','RightFoot','Spine2'])m=Math.min(m,Math.hypot(o.p[J[n]].x-cx,o.p[J[n]].z-cz));const sc=Math.min(m,1.3)-r*0.05;if(sc>best){best=sc;x=cx;z=cz;}}}}
+  D=new Dummy(x,z,0);D.yaw=Math.atan2(camera.position.x-x,camera.position.z-z);D.targets(0,true);for(let i=0;i<D.p.length;i++){D.p[i].copy(D.T[i]);D.o[i].copy(D.T[i]);}for(const F of D.feet)F.pos.copy(D.T[F.f]);D.kin=1;D.calm=3;D.turnW=0;
+  // let him settle before he is shown, so he doesn't pop and wobble on arrival
+  for(let i=0;i<45;i++)D.update(1/60);D.hitCount=0;D.calm=3;D.kin=1;
   dummies.push(D);CAM.ctr.set(x,0,z);spotsT=4;$('bNext').classList.remove('on');}
 $('bNext').addEventListener('pointerdown',e=>{e.stopPropagation();audio();spawn();});
 $('bSlow').addEventListener('pointerdown',e=>{e.stopPropagation();slowmo=!slowmo;TS=slowmo?0.35:1;$('bSlow').classList.toggle('on',slowmo);});
