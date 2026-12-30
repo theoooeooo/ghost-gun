@@ -4896,7 +4896,7 @@ function comboHold(){try{if(SEQ.on)return true;const m=Math.min(innerWidth,inner
 // the 0.8 s coyote window after one. Until then he stays alive and the HUD says FINISH HIM.
 const CMB={n:0,t:-9,ok:-9};
 function comboOK(){const now=performance.now()/1000;return SEQ.on||CMB.n>=3||now-CMB.ok<0.8;}
-{const C0=contact;contact=function(h,dir,pw,kind,meta){const now=performance.now()/1000;if(now-CMB.t<0.15){}else if(now-CMB.t<0.9)CMB.n++;else CMB.n=1;CMB.t=now;if(CMB.n>=3||SEQ.on)CMB.ok=now;
+{const C0=contact;contact=function(h,dir,pw,kind,meta){const now=performance.now()/1000;if(now-CMB.t<0.35||(pw||0)<0.3){if(now-CMB.t>=0.9)CMB.n=0;}else if(now-CMB.t<0.85)CMB.n++;else CMB.n=1;CMB.t=now;if(CMB.n>=3||SEQ.on)CMB.ok=now;
    if(CMB.n>=2&&!SEQ.on)HUD.chain(CMB.n,now-(CMB.rt||-9)<0.3?CMB.rs:'COMBO');return C0.apply(this,arguments);};
  const S0=Dummy.prototype.sever;Dummy.prototype.sever=function(R){if(/^(Head|Neck|Spine|Spine2)$/.test(R)&&this.alive&&!comboOK())return false;return S0.apply(this,arguments);};
  const G0=Dummy.prototype.gibHead;Dummy.prototype.gibHead=function(){if(this.alive&&!comboOK()){this.stun+=0.6;return;}return G0.apply(this,arguments);};
@@ -5089,8 +5089,8 @@ Dummy.prototype.bruiseAt=function(bone,P,r,k){if(!this.gm)return;this.model.upda
 function organClipMat(base,U,OB){const m=base.clone();m.userData.OB={value:OB};m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.uniforms.uOB=m.userData.OB;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uOB;varying vec3 vOB;').replace('#include <begin_vertex>','#include <begin_vertex>\n vOB=(uOB*vec4(transformed,1.)).xyz;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOB;\n'+GASH_GLSL).replace('void main() {',`void main() {
-  {float vis=0.;for(int i=0;i<${GASH_N};i++){if(i>=uGn)break;vec3 q=vOB-uGC[i].xyz;float a=dot(q,uGS[i].xyz);if(abs(a)>uGC[i].w*1.15)continue;float dep=dot(q,uGD[i].xyz);if(dep<-0.02*uGsc||dep>0.5*uGsc)continue;
-    if(abs(dot(q,uGN[i].xyz))<uGN[i].w*2.6+0.012*uGsc)vis=1.;}if(vis<0.5)discard;}`);};m.customProgramCacheKey=()=>'organclip';return m;}
+  {float vis=0.;for(int i=0;i<${GASH_N};i++){if(i>=uGn)break;vec3 q=vOB-uGC[i].xyz;float hl=uGC[i].w;float a=dot(q,uGS[i].xyz);if(abs(a)>hl*0.92)continue;float dep=dot(q,uGD[i].xyz);if(dep<0.004*uGsc||dep>uGS[i].w+0.12*uGsc)continue;
+    float open=clamp(max(0.,uGT-uGD[i].w)*5.,0.,1.);float taper=sqrt(max(0.,1.-pow(a/hl,2.)));if(abs(dot(q,uGN[i].xyz))<uGN[i].w*taper*(0.5+0.5*open)*0.62)vis=1.;}if(vis<0.5)discard;}`);};m.customProgramCacheKey=()=>'organclip';return m;}
 Dummy.prototype.clipOrgans=function(){if(!this.org||!this.gm)return;this.model.updateMatrixWorld(true);const body=this.gm.find(o=>/Body/.test(o.name))||this.gm[0];const U=body.material.userData.gash;
   for(const o of this.org){const bone=o.parent;const sk=body.skeleton;let bi=sk.bones.indexOf(bone);if(bi<0)continue;
     const M=new THREE.Matrix4().multiplyMatrices(body.matrixWorld,body.bindMatrixInverse).multiply(bone.matrixWorld).multiply(sk.boneInverses[bi]).multiply(body.bindMatrix);
@@ -5450,7 +5450,7 @@ function segRay(o,d,a,b){ // closest approach between ray o+d*s and segment a-b;
   const p1=_v3.copy(o).addScaledVector(u,s),p2=_v4.copy(a).addScaledVector(v,t);return {s,t,dist:p1.distanceTo(p2)};}
 function pickBody(x,y,d){d=d||D;if(!d)return null;const nd=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(nd,camera);const o=ray.ray.origin,dir=ray.ray.direction;
   let best=null;const cands=[];for(let zi=0;zi<ZONES.length;zi++){const z=ZONES[zi];if(d.piece[z[0]]!==d.piece[z[1]])continue;if(z[3]==='head'&&d.gibbed.Head)continue;
-    const a=d.p[z[0]],b=z[3]==='chest'?_v4.copy(d.p[z[0]]).lerp(d.p[z[1]],0.8).clone():d.p[z[1]];const r=segRay(o,dir,a,b);const rad=z[2]*1.15;if(r.dist<rad){const s=r.s-Math.sqrt(Math.max(0,rad*rad-r.dist*r.dist))*0.7;const t=z[3]==='chest'?r.t*0.8:r.t;cands.push({zi,z,s,t,d,q:r.dist/rad,pt:o.clone().addScaledVector(dir,s),dir:dir.clone()});}}
+    const a=d.p[z[0]],b=z[3]==='chest'?_v4.copy(d.p[z[0]]).lerp(d.p[z[1]],0.8).clone():d.p[z[1]];const r=segRay(o,dir,a,b);const rad=z[2]*(window.PICKR||0.92);if(r.dist<rad){const s=r.s-Math.sqrt(Math.max(0,rad*rad-r.dist*r.dist))*0.7;const t=z[3]==='chest'?r.t*0.8:r.t;cands.push({zi,z,s,t,d,q:r.dist/rad,pt:o.clone().addScaledVector(dir,s),dir:dir.clone()});}}
   if(!cands.length)return null;let near=Math.min(...cands.map(c=>c.s));for(const c of cands){if(c.s<near+0.08&&(!best||c.q<best.q))best=c;}
   return best;}
 function zonePoint(h,out){const z=h.z,d=h.d;out=out||new V3();out.copy(d.p[z[0]]).lerp(d.p[z[1]],h.t);if(h.off)out.add(h.off);return out;}
@@ -5622,7 +5622,7 @@ function impale(h,dir){const d=h.d,z=h.z;if(!d||(d.spears||[]).length>=3)return;
   // pinned: if a wall is right behind him, the spear goes into it and holds him there
   const o=ax.clone();let pin=null;for(const B of BOXES){const r=new THREE.Ray(o,fwd);const q=r.intersectBox(B,new V3());if(q&&q.distanceTo(o)<0.75){pin=q;break;}}
   if(pin){d.pin={i:z[0],at:pin.clone().addScaledVector(fwd,-z[2]*0.8),t:5};HUD.sub('PINNED TO THE WALL');thump(70,0.2,0.8);}}
-{const CS=contact;contact=function(h,dir,pw,kind,meta){const r=CS.apply(this,arguments);try{if(W.id==='spear'&&kind==='stab'&&h&&h.d&&pw>=1.5&&!(meta&&meta.blocked))impale(h,dir);}catch(e){console.error(e);}return r;};}
+{const CS=contact;contact=function(h,dir,pw,kind,meta){const r=CS.apply(this,arguments);try{if(W.id==='spear'&&kind==='stab'&&h&&h.d&&pw>=0.93&&!(meta&&meta.blocked))impale(h,dir);}catch(e){console.error(e);}return r;};}
 {const U7=Dummy.prototype.update;Dummy.prototype.update=function(dt){U7.call(this,dt);if(this.pin){this.pin.t-=dt;const p=this.p[this.pin.i];p.lerp(this.pin.at,0.5);this.o[this.pin.i].copy(p);this.sleep=false;if(this.pin.t<=0)this.pin=null;}
   if(GUN.flashT>0){GUN.flashT-=dt;if(GUN.flashT<=0){GUN.flash.visible=false;GUN.light.intensity=0;}}};}
 // aim the gun where you shot; tap combos and finishers for the new weapons
@@ -5633,6 +5633,35 @@ function impale(h,dir){const d=h.d,z=h.z;if(!d||(d.spears||[]).length>=3)return;
   FIN.spear=(d)=>{const h=pickZone(d,'chest');if(h)strike(h,2.2,true,{n:'SKEWER',pw:1,big:1});HUD.sub('SKEWERED');};
   FIN.axe=(d)=>{const n=pickZone(d,'neck');if(n)autoSlash(n,2.8,{n:'BEHEAD'});HUD.sub('EXECUTED');};}}catch(e){console.error(e);}};}
 window.__bulletHit=bulletHit;
+
+// ---------- playtest 16 tuning: weaker hits, heavier weapons, he suffers and fights back, clean decapitations ----------
+const MELEE_SCALE=0.62;
+// heavier, laggier weapons in hand (lower spring = more follow-through and drag)
+for(const k in WPH){if(k==='fists')continue;WPH[k].k*=0.62;WPH[k].z*=0.85;}
+{const C5=contact;contact=function(h,dir,pw,kind,meta){const d=h&&h.d;meta=meta||{};
+  if(!d||meta.bullet)return C5.apply(this,arguments);
+  const raw=pw;pw*=MELEE_SCALE;
+  // clean decapitation: precise neck slash with katana or axe, good swing
+  if(d.alive&&h.z&&h.z[3]==='neck'&&kind==='slash'&&(W.id==='katana'||W.id==='axe')&&raw>=0.85&&(h.q==null||h.q<0.8)&&!d.gibbed.Head){
+    CMB.ok=performance.now()/1000;pw=Math.max(pw,0.75);d.fin=1;const r=C5.call(this,h,dir,pw,kind,meta);d.fin=0;
+    if(d.piece[J.Head]!==d.piece[J.Spine2]){HUD.msg('DECAPITATED');if(typeof KSL!=='undefined')KSL=0.9;}return r;}
+  const r=C5.call(this,h,dir,pw,kind,meta);
+  // he hits back: a solid hit he can stand through makes him retaliate soon
+  if(d.alive&&d.conscious&&!d.fallen&&d.hp>20){d.hurtAt=performance.now()/1000;if(Math.random()<0.45&&!d.atk)d.atkT=Math.min(d.atkT,rnd(0.45,0.9));else d.atkT=Math.min(d.atkT,rnd(1.2,2.6));}
+  return r;};}
+// bullets pass meta.bullet so guns keep their own power
+{const B0=bulletHit;bulletHit=function(h,dir,pw,pellets){window.__inBullet=1;try{return B0.apply(this,arguments);}finally{window.__inBullet=0;}};window.__bulletHit=bulletHit;
+ const C6=contact;contact=function(h,dir,pw,kind,meta){if(window.__inBullet){meta=Object.assign({},meta||{},{bullet:1});}return C6.call(this,h,dir,pw,kind,meta);};}
+// suffering: groans, trembling, sagging and stumbling as he gets hurt; attacks come more often but get weaker
+{const U6=Dummy.prototype.update;Dummy.prototype.update=function(dt){const r=U6.apply(this,arguments);
+  if(this.alive&&this.conscious){const hurt=1-Math.max(0,Math.min(1,this.hp/100));
+    if(hurt>0.35){this._grT=(this._grT||rnd(1,3))-dt;if(this._grT<=0){this._grT=rnd(1.6,3.8)*(1.3-hurt);voice(this,Math.random()<0.5?'moan':'pain');}
+      // trembling and losing strength in the legs
+      if(!this.fallen&&this.p){const tr=0.0016*hurt;for(const j of [J.Spine2,J.Head,J.LeftHand,J.RightHand])if(this.p[j])this.p[j].x+=(Math.random()-0.5)*tr;
+        if(hurt>0.6&&this.stun<0.2&&Math.random()<dt*0.35*hurt){this.stun+=0.35;}}}
+    if(this.atk&&!this.atk.init){this.atk.init=1;this.atk.weak=hurt;HUD.sub(hurt>0.6?'HE SWINGS WEAKLY':'HE FIGHTS BACK');}}
+  return r;};}
+{const PH=playerHit;playerHit=function(){PH();CAM.shake=1.4;if(D&&D.alive)voice(D,'grunt');};}
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
@@ -5842,6 +5871,7 @@ function rateSwing(q,wu){window.__lastQ=[q,wu];const r=q<0.25?'WEAK':q<0.5?'OK':
 function onUp(e){const p=PTR.get(e.pointerId);if(!p)return;PTR.delete(e.pointerId);arms[1].lastD=null;arms[1].cock=0;const el=performance.now()-p.t0;
   if(p.mode==='grab'){grabRelease(p);return;}
   if(p.mode==='swipe'){const g=gesture(p);if(g)SEQ.run(g,p);return;}
+  if(!p.mode&&el<300&&!p.h&&!SEQ.on&&D&&D.alive&&!W.gun){HUD.sub('MISS');}
   if(!p.mode&&el<300&&p.h&&!SEQ.on){const h=pickBody(p.x,p.y)||p.h;strike(h,null,false,chainMove());}}
 function holdCheck(){const now=performance.now();for(const [id,p] of PTR){if(p.mode||!p.h)continue;if(now-p.t0>230&&Math.hypot(p.x-p.x0,p.y-p.y0)<14){p.mode='grab';grabStart(p);}}}
 function grabStart(p){const A=arms[0];if(A.grab||!D)return;const h=pickBody(p.x,p.y)||p.h;if(!h)return;const d=h.d;const j=h.t<0.5?h.z[0]:h.z[1];
