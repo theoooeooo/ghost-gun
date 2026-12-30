@@ -5269,6 +5269,49 @@ function placeWeapon(){const A=arms[1];const m=WMESH[W.id];if(!m||!A.fw)return;c
   const up=new V3(0,1,0);const ax=A.fw.clone().multiplyScalar(Math.sin(A.pitch||0)).addScaledVector(up,Math.cos(A.pitch||0)).add(new V3(W.len>0.5&&!A.followT?0.45:0.1,0,0)).normalize();
   {const rest=!A.st&&!(A.followT>0);A.rw=(A.rw||0)+((rest?1:0)-(A.rw||0))*0.18;const RD={katana:[-0.2,0.55,-0.81],pipe:[-0.3,0.78,-0.55],mace:[-0.25,0.82,-0.5],knife:[-0.06,0.12,-1]}[W.id];if(RD)ax.lerp(new V3(...RD).normalize(),A.rw).normalize();m.userData.ax=ax.clone();}const zz=ax.clone().negate();const xx=new V3().crossVectors(A.fw,zz).normalize();if(xx.lengthSq()<1e-4)xx.set(1,0,0);const yy=new V3().crossVectors(zz,xx);_m.makeBasis(xx,yy,zz);m.quaternion.setFromRotationMatrix(_m);}
 function setWeapon(w){W=w;for(const k in WMESH)WMESH[k].visible=k===w.id;HUD.bar();}
+// ---------- the weapon in your hand has weight: it lags and overshoots, swings when you turn, knocks into things ----------
+// m = feel of the mass, k/z = spring stiffness and damping of the wrist holding it (lower k, lower z = heavier, more overshoot)
+const WPH={fists:{m:0.2,k:1100,z:0.8,L:0},knife:{m:0.3,k:1400,z:0.75,L:0.2},katana:{m:1.1,k:620,z:0.5,L:0.85},pipe:{m:1.6,k:460,z:0.42,L:0.6},mace:{m:2.6,k:290,z:0.36,L:0.62}};
+const WP={ax:null,av:new V3(),q:null,tip:null,hit:0,dt:1/60,id:null,touch:null};
+function clank(v,flesh){if(!AC)return;if(flesh){thump(95+rnd(0,30),0.12,Math.min(0.35,0.08+v*0.1));noiseHit(0.08,900,200,Math.min(0.25,0.05+v*0.06),'lowpass');return;}
+  const t=AC.currentTime;const base={knife:2600,katana:1750,pipe:840,mace:430}[W.id]||900;
+  for(const r of [1,2.76,5.4,8.9]){const o=AC.createOscillator();o.frequency.value=base*r*rnd(0.985,1.015);const g=AC.createGain();const vol=Math.min(0.3,0.04+v*0.09)/r;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0004,t+(W.id==='pipe'?0.9:0.55)/Math.sqrt(r));o.connect(g).connect(master);o.start(t);o.stop(t+1);}
+  noiseHit(0.05,5000,1200,Math.min(0.35,0.06+v*0.1),'bandpass');}
+const _wq=new THREE.Quaternion(),_wq2=new THREE.Quaternion(),_wa=new V3(),_wb=new V3(),_wc=new V3();
+function segClosest(a,b,p,o){const ab=_wc.subVectors(b,a);const t=clamp(_wa.subVectors(p,a).dot(ab)/Math.max(1e-6,ab.lengthSq()),0,1);return o.copy(a).addScaledVector(ab,t);}
+{const PW0=placeWeapon;placeWeapon=function(){PW0();const m=WMESH[W.id];const ph=W.id!=='fists'&&WPH[W.id];const A=arms[1];if(!m||!ph||!m.userData.ax||!A.fw)return;
+  const dt=Math.min(0.05,WP.dt||1/60);const tgt=m.userData.ax.clone();
+  if(A.followT>0&&A.aimPt){const aim=A.aimPt.clone().sub(m.position);if(aim.lengthSq()>1e-4){aim.normalize();if(aim.z<0.2)tgt.lerp(aim,0.75).normalize();}}
+  if(WP.id!==W.id||!WP.ax){WP.id=W.id;WP.ax=tgt.clone();WP.av.set(0,0,0);WP.tip=null;WP.q=null;}
+  // the camera turned: the weapon's mass wants to stay put in the world, so in view it swings the other way and catches up
+  const q=camera.getWorldQuaternion(_wq);if(WP.q){const dq=_wq2.copy(q).invert().multiply(WP.q);const lag=Math.min(0.85,0.3+0.22*ph.m);WP.ax.applyQuaternion(new THREE.Quaternion().slerp(dq,lag)).normalize();}
+  WP.q=(WP.q||new THREE.Quaternion()).copy(q);
+  const striking=!!A.st||A.followT>0;const k=ph.k*(striking?3:1),c=2*ph.z*Math.sqrt(k);
+  for(let s=0;s<4;s++){const h=dt/4;WP.av.addScaledVector(_wa.subVectors(tgt,WP.ax),k*h).multiplyScalar(Math.max(0,1-c*h));WP.ax.addScaledVector(WP.av,h).normalize();}
+  // collisions, in the world: floor, walls, table, and his body (a live one or a corpse)
+  const hW=camera.localToWorld(m.position.clone());const tipW=()=>camera.localToWorld(m.position.clone().addScaledVector(WP.ax,ph.L));let tip=tipW();
+  const tipV=WP.tip?tip.distanceTo(WP.tip)/dt:0;const R=0.02;let best=null;
+  const swingBlade=W.blade&&striking;
+  for(const s of [0.3,0.55,0.8,1]){const p=hW.clone().lerp(tip,s);
+    if(p.y<R){const pen=R-p.y;if(!best||pen/s>best.v)best={v:pen/s,pen,s,n:new V3(0,1,0),kind:'floor'};}
+    for(const B of BOXES){if(p.x<B.min.x-R||p.x>B.max.x+R||p.y<B.min.y-R||p.y>B.max.y+R||p.z<B.min.z-R||p.z>B.max.z+R)continue;
+      const o=[[B.max.x+R-p.x,1,0,0],[p.x-B.min.x+R,-1,0,0],[B.max.y+R-p.y,0,1,0],[p.y-B.min.y+R,0,-1,0],[B.max.z+R-p.z,0,0,1],[p.z-B.min.z+R,0,0,-1]].sort((a,b)=>a[0]-b[0])[0];
+      if(!best||o[0]/s>best.v)best={v:o[0]/s,pen:o[0],s,n:new V3(o[1],o[2],o[3]),kind:'hard'};}
+    if(swingBlade)continue;
+    for(const d of dummies){if(p.distanceTo(d.p[J.Spine2])>1.4)continue;for(const z of ZONES){if(d.piece[z[0]]!==d.piece[z[1]])continue;const cp=segClosest(d.p[z[0]],d.p[z[1]],p,_wb);const r=z[2]+0.012;const dd=p.distanceTo(cp);
+        if(dd<r&&dd>1e-5){const pen=r-dd;if(!best||pen/s>best.v)best={v:pen/s,pen,s,n:p.clone().sub(cp).divideScalar(dd),kind:'flesh',d,z};}}}}
+  if(best){// pivot the weapon about your grip so it rests against what it hit instead of passing through
+    const nt=tip.clone().addScaledVector(best.n,best.pen/best.s*1.05);const dirW=nt.sub(hW).normalize();
+    const dirC=dirW.transformDirection(_m.copy(camera.matrixWorld).invert());WP.ax.copy(dirC);
+    const nC=best.n.clone().transformDirection(_m.copy(camera.matrixWorld).invert());const into=WP.av.dot(nC);if(into<0)WP.av.addScaledVector(nC,-into*1.4);WP.av.multiplyScalar(best.kind==='flesh'?0.6:0.75);
+    if(best.kind==='flesh'&&!striking){const push=Math.min(1.6,0.25+tipV*0.35)*ph.m*0.5;const dir=best.n.clone().negate();best.d.addVel(best.z[0],dir.clone().multiplyScalar(push*0.5));best.d.addVel(best.z[1],dir.multiplyScalar(push*0.5));if(best.d.alive&&tipV>1.2)best.d.alert=Math.max(best.d.alert,6);}
+    if(WP.hit<=0&&tipV>0.7){clank(tipV/2.5,best.kind==='flesh');WP.hit=0.18;if(best.kind!=='flesh')CAM.shake=Math.max(CAM.shake,Math.min(0.35,tipV*0.05*ph.m));}
+    tip=tipW();}
+  WP.hit-=dt;WP.touch=best?best.kind:null;WP.tip=tip;
+  // re-aim the mesh along the simulated axis (same basis as placeWeapon)
+  const ax=WP.ax;m.userData.ax=ax.clone();const zz=ax.clone().negate();const xx=new V3().crossVectors(A.fw,zz).normalize();if(xx.lengthSq()<1e-4)xx.set(1,0,0);const yy=new V3().crossVectors(zz,xx);_m.makeBasis(xx,yy,zz);m.quaternion.setFromRotationMatrix(_m);};}
+
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
   const dn=d.clone().normalize();const pole=new V3(0.9*A.side,-0.7,0.15).normalize();pole.addScaledVector(dn,-pole.dot(dn)).normalize();
@@ -5292,6 +5335,8 @@ function updCamera(dt){if(D){const h=D.p[J.Hips];const tx=D.fallen?h.x:D.root.x,
   const x=CAM.ctr.x+Math.sin(CAM.orb)*dist,z=CAM.ctr.z+Math.cos(CAM.orb)*dist;let cx=clamp(x,-4.1,4.1),cz=clamp(z,-3.6,4.1);
   CAM.shake=Math.max(0,CAM.shake-dt*2.5);const s=CAM.shake*CAM.shake*0.05;
   camera.position.set(cx+rnd(-s,s),CAM.h-(COMBO.cine?COMBO.cine*0.15:0)+rnd(-s,s),cz+rnd(-s,s));camera.lookAt(CAM.ctr.x,CAM.look.y,CAM.ctr.z);
+  {const A=arms[1];const vx=A.vel?A.vel.x:0;const vy=A.vel?A.vel.y:0;CAM.sw=CAM.sw||{y:0,r:0};const ty=clamp(-vx*0.035,-0.06,0.06),tr=clamp(vx*0.05+vy*0.01,-0.07,0.07);
+    CAM.sw.y+=(ty-CAM.sw.y)*Math.min(1,dt*8);CAM.sw.r+=(tr-CAM.sw.r)*Math.min(1,dt*8);camera.rotateY(CAM.sw.y);camera.rotateZ(CAM.sw.r);}
   camera.fov=port?74:60;camera.updateProjectionMatrix();}
 
 // ---------- the player's moves ----------
@@ -5409,8 +5454,12 @@ function autoSlash(h,pw,mv){const d=h.d;const a=d.p[h.z[0]],b=d.p[h.z[1]];const 
   swingTo(null,X(s1),Y(s1));rlater(0.04,()=>swingTo(null,X(s2),Y(s2)));whoosh(2,W.heavy);rlater(0.05,()=>contact(h,dir,pw,W.blade?'slash':'blunt',{sdir:sd,move:mv&&mv.n}));}
 // swing/slash path from a swipe: called per pointer segment
 function swingTo(p,x,y){const A=arms[1];const nd=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(nd,camera);
-  const depth=(D?camera.position.distanceTo(_v.set(CAM.ctr.x,1,CAM.ctr.z)):1.3)-(W.len*0.55)-0.15;A.follow=toCam(ray.ray.origin.clone().addScaledVector(ray.ray.direction,Math.max(0.35,depth)));A.followT=0.25;}
-function updArms(dt){CAM.lunge=Math.max(0,CAM.lunge-dt*3);
+  const depth=(D?camera.position.distanceTo(_v.set(CAM.ctr.x,1,CAM.ctr.z)):1.3)-(W.len*0.55)-0.15;const P=toCam(ray.ray.origin.clone().addScaledVector(ray.ray.direction,Math.max(0.35,depth)));
+  // the hand can't float to wherever the finger is: it moves on the shell your arm can reach from the shoulder, in front of you,
+  // and the weapon (or the fist's knuckles) is what points at the finger
+  const S=PA.sh[1].clone().add(PA.off||new V3());const dv=P.clone().sub(S);dv.x=clamp(dv.x,-0.42,0.38);dv.y=clamp(dv.y,-0.5,0.32);dv.z=Math.min(dv.z,-0.3);dv.normalize();
+  const reach=(PA.L1+PA.L2)*(W.id==='fists'?0.95:0.78);A.follow=S.clone().addScaledVector(dv,reach);A.aimPt=P;A.followT=0.25;}
+function updArms(dt){if(typeof WP!=='undefined')WP.dt=dt;CAM.lunge=Math.max(0,CAM.lunge-dt*3);
   for(let i=0;i<2;i++){const A=arms[i];let T=(W.id==='fists'||i===0)&&(D&&D.alive&&!D.fallen)?GUARD[i].clone():REST[i].clone();A.curl+=((W.id==='fists'||i===1?1:0.3)-A.curl)*Math.min(1,dt*10);A.pitch=0.5;A.palm=W.id==='fists'||i===0?_v4.set(-0.35*A.side,-1,0).normalize().clone():new V3(-A.side,0,0);
     if(i===1&&W.id!=='fists'){T.set(0.13,-0.27,-0.44);A.pitch=W.id==='knife'?1.25:0.95;}
     if(i===0&&W.id==='katana'&&!A.grab&&WMESH.katana.userData.ax){T=WMESH.katana.position.clone().addScaledVector(WMESH.katana.userData.ax,-0.105).add(new V3(-0.01,0,0));A.curl=1;A.palm=new V3(1,0,0);}
@@ -5423,7 +5472,10 @@ function updArms(dt){CAM.lunge=Math.max(0,CAM.lunge-dt*3);
         const k=(S.t-S.wind-S.go)/S.ret;T=tg.lerp(T,Math.min(1,k));if(W.id!=='fists')A.pitch=1.5-Math.min(1,k);if(k>=1)A.st=null;}}
     if(i===1&&A.followT>0){A.followT-=dt;const k=Math.min(1,A.followT/0.08);T.lerp(A.follow,k);A.pitch=W.blade?1.2:1.0;if(W.id!=='fists')CAM.lunge=Math.max(CAM.lunge,0.5*k);}
     if(i===0&&A.grab){const G=A.grab;T=toCam(G.at);A.curl=1;A.palm=new V3(0,0,-1);}
-    A.pos.lerp(T,A.init?Math.min(1,dt*24):1);A.init=true;}
+    // the weapon hand carries the weapon's mass: it lags behind, overshoots and settles (heavier = slower)
+    const ph=typeof WPH!=='undefined'?(W.id==='fists'?WPH.fists:i===1?WPH[W.id]:null):null;
+    if(ph&&A.init&&!A.st){const k=ph.k*(A.followT>0?3:1),c=2*ph.z*Math.sqrt(k);A.vel=A.vel||new V3();const st=Math.min(0.05,dt)/4;for(let s=0;s<4;s++){A.vel.addScaledVector(new V3().subVectors(T,A.pos),k*st).multiplyScalar(Math.max(0,1-c*st));A.pos.addScaledVector(A.vel,st);}}
+    else{A.pos.lerp(T,A.init?Math.min(1,dt*24):1);if(A.vel)A.vel.set(0,0,0);}A.init=true;}
   // reach: if a fist or blade goes past arm's length, the whole body leans in
   let off=new V3();for(let i=0;i<2;i++){const A=arms[i];const S=PA.sh[i];const dl=A.pos.distanceTo(S)-(PA.L1+PA.L2+0.04);if(dl>0){const o=_v.subVectors(A.pos,S).normalize().multiplyScalar(dl);if(o.length()>off.length())off.copy(o);}}
   PA.off=(PA.off||new V3()).lerp(off,Math.min(1,dt*30));PA.w.position.copy(PA.base).add(PA.off);
