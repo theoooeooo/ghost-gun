@@ -4905,6 +4905,66 @@ function comboOK(){const now=performance.now()/1000;return SEQ.on||CMB.n>=3||now
 
 {const SP0=spawn;spawn=function(){CMB.n=0;CMB.ok=-9;CMB.t=-9;return SP0.apply(this,arguments);};}
 
+// ---------- where he was hurt changes how he moves: every blow or cut leaves a body-part-specific reaction ----------
+// HR entries: {zone, side ('Left'/'Right'/null), cut, k (0..1.5 severity), t (age), dur, along (0..1 on the struck segment), nf/nl/nu (outward normal in his frame)}
+const HURT={dur:{cut:[3.2,5.5],blunt:[1.0,2.2]}};
+Dummy.prototype.hurtReact=function(h,dir,pw,kind){if(!this.alive)return;const z=h.z,zone=z[3];const cut=kind==='slash'||kind==='stab';
+  const fw=new V3(Math.sin(this.yaw),0,Math.cos(this.yaw)),up=new V3(0,1,0);const P=this.p;const lat=new V3().subVectors(P[J.LeftArm],P[J.RightArm]).setY(0).normalize();
+  const n=(h.dir||dir).clone().negate().normalize();let side=/^Left/.test(z[4])?'Left':/^Right/.test(z[4])?'Right':null;
+  const pt=zonePoint(h,new V3());if(!side&&zone!=='head'&&zone!=='neck'){const off=pt.clone().sub(P[J.Spine2]).dot(lat);side=Math.abs(off)>0.04?(off>0?'Left':'Right'):null;}
+  const k=clamp(pw*(cut?0.8:0.7),0.15,1.5);const D0=HURT.dur[cut?'cut':'blunt'];
+  const e={zone,side,cut,k,t:0,dur:D0[0]+(D0[1]-D0[0])*Math.min(1,k),along:clamp(h.t==null?0.5:h.t,0.1,0.9),a:z[0],b:z[1],r:z[2],nf:n.dot(fw),nl:n.dot(lat),nu:n.y,hd:{f:dir.dot(fw),l:dir.dot(lat)}};
+  this.HR=(this.HR||[]).filter(q=>q.t<q.dur);this.HR.push(e);if(this.HR.length>4)this.HR.shift();
+  // lasting effects by body part
+  if(zone==='head'&&!cut&&this.conscious)this.daze=Math.max(this.daze||0,Math.min(3.5,pw*2.2));
+  if(zone==='chest'&&!cut)this.winded=Math.max(this.winded||0,Math.min(2.5,pw*1.8));
+  if((zone==='arm'||zone==='forearm')&&side){this.limp=this.limp||{};this.limp[side]=Math.max(this.limp[side]||0,cut?2.5:Math.min(3,pw*2.4));}
+  if((zone==='thigh'||zone==='shin')&&cut&&side){const key=side==='Left'?'kL':'kR';this.react[key]=Math.min(1.3,this.react[key]+pw*0.7);}
+  if(zone==='pelvis'&&!cut)this.react.gut=Math.min(1.4,this.react.gut+pw*0.5);};
+{const C1=contact;contact=function(h,dir,pw,kind,meta){const d=h&&h.d;const before=d&&d.alive;const r=C1.apply(this,arguments);
+  try{if(d&&before&&d.alive&&!(meta&&meta.blocked)){const blade=!!W.blade&&kind!=='blunt';d.hurtReact(h,dir,pw,blade?(kind==='slash'?'slash':'stab'):'blunt');}}catch(e){}return r;};}
+{const U4=Dummy.prototype.update;Dummy.prototype.update=function(dt){U4.call(this,dt);
+  if(this.HR)for(const e of this.HR)e.t+=dt;if(this.daze>0)this.daze-=dt;if(this.winded>0)this.winded-=dt;
+  if(this.limp)for(const s in this.limp){this.limp[s]-=dt;if(this.limp[s]>0&&this.str){for(let i=0;i<PDB.length;i++){const b=PDB[i];if(b.pv===J[s+'Arm']||b.pv===J[s+'ForeArm'])this.str[i]=Math.min(this.str[i],0.35);}}}};}
+{const T1=Dummy.prototype.targets;Dummy.prototype.targets=function(dt,first){T1.call(this,dt,first);if(first||!this.alive||!this.conscious||this.fallen||this.rise)return;
+  const T=this.T;const fw=new V3(Math.sin(this.yaw),0,Math.cos(this.yaw)),up=new V3(0,1,0);const lat=new V3().subVectors(T[J.LeftArm],T[J.RightArm]).setY(0).normalize();
+  const tm=this.wtS||0;const upper=['Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'];
+  const shift=(names,v,w)=>{for(const nm of names)T[J[nm]].addScaledVector(v,w);};
+  const reachTo=(sd,p,w)=>{if(w<=0.01)return;const sh=T[J[sd+'Arm']];const dv=p.clone().sub(sh);const L=dv.length();const mx=0.52;if(L>mx)p=sh.clone().addScaledVector(dv,mx/L);
+    T[J[sd+'Hand']].lerp(p,w);T[J[sd+'ForeArm']].lerp(sh.clone().lerp(p,0.5).addScaledVector(fw,0.05).add(new V3(0,-0.1,0)),w);};
+  const used={Left:0,Right:0};
+  // newest, worst wound gets the hands
+  const live=(this.HR||[]).filter(e=>e.t<e.dur);live.sort((a,b)=>(b.k*(b.cut?1.5:1)*(1-b.t/b.dur))-(a.k*(a.cut?1.5:1)*(1-a.t/a.dur)));
+  for(const e of live){const age=e.t,life=1-age/e.dur;const env=Math.min(1,age*5)*Math.min(1,life*3);
+    // 1. the blow itself: the struck part recoils along the hit and the torso turns away from the side that was hit
+    const rec=e.k*Math.exp(-age*5)*(e.cut?0.5:1);const hv=fw.clone().multiplyScalar(e.hd.f).addScaledVector(lat,e.hd.l);
+    if(/head|neck|chest|gut|pelvis/.test(e.zone)){shift(e.zone==='head'||e.zone==='neck'?['Neck','Head','HeadTop_End']:upper,hv,0.07*rec);
+      if(e.side){const s=e.side==='Left'?1:-1;T[J[e.side+'Arm']].addScaledVector(fw,-0.08*rec);T[J[(e.side==='Left'?'Right':'Left')+'Arm']].addScaledVector(fw,0.05*rec);T[J.Spine2].addScaledVector(lat,-0.03*s*rec);}}
+    // 2. a hand goes to the wound and holds it (cuts much longer than bruises)
+    const wp=T[e.a].clone().lerp(T[e.b],e.along).addScaledVector(fw,e.nf*(e.r+0.03)).addScaledVector(lat,e.nl*(e.r+0.03)).add(new V3(0,e.nu*(e.r+0.02),0));
+    const limb=/arm|forearm|thigh|shin/.test(e.zone);let hands=[];
+    if(limb){const other=e.side==='Left'?'Right':'Left';hands=[other];}
+    else if(e.zone==='gut'&&e.cut)hands=['Left','Right'];
+    else if(e.zone==='head'||e.zone==='neck')hands=[e.side||'Right'];
+    else hands=[e.side?(e.cut?(e.side==='Left'?'Right':'Left'):e.side):'Right'];
+    const want=(e.cut?1:Math.min(1,e.k*1.2))*env;
+    for(const sd of hands){if(used[sd]>0.6)continue;const p=wp.clone();if(hands.length===2)p.addScaledVector(lat,sd==='Left'?0.06:-0.06);reachTo(sd,p,want);used[sd]=Math.max(used[sd],want);}
+    // bending toward a leg wound to hold it
+    if(limb&&/thigh|shin/.test(e.zone)&&want>0.2){shift(upper,fw,0.1*want);shift(upper,up,-0.07*want);}
+    // 3. the hurt limb itself
+    if(limb&&/arm/.test(e.zone)&&e.side){const sh=T[J[e.side+'Arm']];if(e.cut){const p=T[J.Spine2].clone().addScaledVector(fw,0.2).addScaledVector(lat,e.side==='Left'?0.08:-0.08).add(new V3(0,-0.05,0));if(used[e.side]<0.5){reachTo(e.side,p,0.8*env);used[e.side]=0.8;}}
+      else if(e.zone==='forearm'&&used[e.side]<0.5){// shakes the hand out, pulled in to him
+        const p=sh.clone().addScaledVector(fw,0.25).add(new V3(0,-0.25,0)).addScaledVector(lat,(e.side==='Left'?1:-1)*0.04*Math.sin(tm*28)*Math.exp(-age*1.2));reachTo(e.side,p,0.75*env);used[e.side]=0.75;}}}
+  // a dead (limp) arm just hangs
+  if(this.limp)for(const sd of ['Left','Right']){const L=this.limp[sd]||0;if(L<=0||used[sd]>0.5)continue;const w=Math.min(1,L);const sh=T[J[sd+'Arm']];
+    T[J[sd+'Hand']].lerp(sh.clone().add(new V3(0,-0.56,0)).addScaledVector(fw,0.04),0.8*w);T[J[sd+'ForeArm']].lerp(sh.clone().add(new V3(0,-0.29,0)).addScaledVector(fw,0.02),0.8*w);T[J[sd+'Arm']].y-=0.03*w;}
+  // dazed after a head blow: soft knees, a slow drunk sway, head lolling, sometimes a hand to the face
+  if(this.daze>0){const w=Math.min(1,this.daze);const sx=Math.sin(tm*2.3)*0.05*w,sz=Math.cos(tm*1.7)*0.035*w;for(const nm of ['Hips','Spine',...upper])T[J[nm]].addScaledVector(lat,sx).addScaledVector(fw,sz).y-=0.045*w;
+    T[J.HeadTop_End].addScaledVector(lat,Math.sin(tm*3.1)*0.05*w).addScaledVector(fw,0.03*w);for(const sd of ['Left','Right'])T[J[sd+'Leg']].addScaledVector(fw,0.05*w);}
+  // winded: chest caves, shoulders roll in, head down, heavy breathing
+  if(this.winded>0){const w=Math.min(1,this.winded);const br=Math.sin(tm*7)*0.012*w;shift(['Neck','Head','HeadTop_End'],fw,0.06*w);shift(['Neck','Head','HeadTop_End'],up,-0.05*w+br);
+    for(const sd of ['Left','Right']){T[J[sd+'Arm']].addScaledVector(fw,0.05*w).addScaledVector(lat,(sd==='Left'?-1:1)*0.03*w);T[J[sd+'Arm']].y+=br;}T[J.Spine2].addScaledVector(fw,0.03*w);}};}
+
 // ================= GRAPHICS: silhouettes, face shapes, eyes, hair strands, cloth + OIT, bevels, edge wear, weapon blood =================
 const GFX={opt:{smooth:true,hair:'a2c',oit:true,cloth:true},stats:{}};
 try{const o=JSON.parse(localStorage.getItem('sparring_gfx')||'{}');Object.assign(GFX.opt,o);}catch(e){}
