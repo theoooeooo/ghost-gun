@@ -4453,9 +4453,10 @@ class Dummy{
     // local frame: facing +f0. build overlays in that frame
     const fw=new V3(Math.sin(this.yaw0),0,Math.cos(this.yaw0)),lf=new V3(fw.z,0,-fw.x).multiplyScalar(this.side);
     const add=(n,v,w)=>{P[J[n]].addScaledVector(v,w);};
-    const g=this.guard;if(g>0){for(const sd of [1,-1]){const L=sd>0?'Left':'Right';const sh=P[J[L+'Arm']],nk=P[J.Neck];
-        const hand=nk.clone().addScaledVector(fw,0.27).addScaledVector(lf,0.1*sd*(sd>0?1:1)).add(new V3(0,-0.02+(sd>0?0:-0.03),0));if(sd<0)hand.addScaledVector(fw,-0.05);
-        const elb=sh.clone().addScaledVector(fw,0.12).addScaledVector(lf,0.05*sd).add(new V3(0,-0.24,0));
+    const g=this.guard;if(g>0){const mid=P[J.LeftArm].clone().add(P[J.RightArm]).multiplyScalar(0.5);for(const L of ['Left','Right']){const sh=P[J[L+'Arm']];const out=sh.clone().sub(mid).setY(0).normalize();const lead=L==='Left'?1:0;
+        // fists at cheekbone height, a fist's width apart, lead hand further out; elbows down and in, guarding the ribs
+        const hand=sh.clone().addScaledVector(fw,0.26+0.07*lead).addScaledVector(out,-0.07).add(new V3(0,0.2-0.03*lead,0));
+        const elb=sh.clone().addScaledVector(fw,0.1).addScaledVector(out,-0.01).add(new V3(0,-0.2,0));
         P[J[L+'Hand']].lerp(hand,g);P[J[L+'ForeArm']].lerp(elb,g);}
       // slight crouch, chin down
       for(const n of ['Hips','Spine','Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'])P[J[n]].y-=0.02*g;
@@ -4855,18 +4856,43 @@ Object.assign(Dummy.prototype,{
   U0.call(this,dt);};}
 
 // posture: the clip stands with a slump; rebuild an upright spine (pelvis level, chest over hips, head over shoulders)
-Dummy.prototype.upright=function(P){const fw=_d1.set(Math.sin(this.yaw0),0,Math.cos(this.yaw0));const up=new V3(0,1,0);
+Dummy.prototype.upright=function(P){const fw=_d1.set(Math.sin(this.yaw0),0,Math.cos(this.yaw0)).clone();const up=new V3(0,1,0);
+  // the spine curve and head carriage of the modelled body at rest (its natural S-curve), not the clip's slump
+  if(!this._rest){const R=this.rig.P0;const lat=new V3().subVectors(R[J.LeftUpLeg],R[J.RightUpLeg]).add(new V3().subVectors(R[J.LeftArm],R[J.RightArm])).setY(0).normalize();const f0=new V3().crossVectors(lat,up).normalize();
+    const comp=(a,b)=>{const d=new V3().subVectors(R[b],R[a]).normalize();return [d.dot(up),d.dot(f0)];};this._rest={sp:comp(J.Hips,J.Spine),ch:comp(J.Spine,J.Neck),hd:comp(J.Neck,J.HeadTop_End)};}
+  const RS=this._rest,dir=c=>up.clone().multiplyScalar(c[0]).addScaledVector(fw,c[1]).normalize();
   const rot=(pivot,from,to,list)=>{const a=_d2.subVectors(P[from],P[pivot]).normalize();const q=new Q().setFromUnitVectors(a,to);for(const j of list){P[j].sub(P[pivot]).applyQuaternion(q).add(P[pivot]);}};
   const above=[J.Spine2,J.Neck,J.Head,J.HeadTop_End,J.LeftArm,J.RightArm,J.LeftForeArm,J.RightForeArm,J.LeftHand,J.RightHand];
-  rot(J.Hips,J.Spine,up.clone(),[J.Spine,...above]);
-  rot(J.Spine,J.Neck,up.clone().addScaledVector(fw,0.07).normalize(),above);
-  rot(J.Neck,J.HeadTop_End,up.clone().addScaledVector(fw,0.24).normalize(),[J.Head,J.HeadTop_End]);
-  // shoulders back and down a touch
-  for(const n of ['LeftArm','RightArm'])P[J[n]].addScaledVector(fw,-0.015);};
+  // feet: a relaxed stance, side by side with a small stagger (the clip has a long split stance)
+  for(const s of ['Left','Right']){const pr=P[J[s+'Foot']].clone().sub(P[J.Hips]).dot(fw);const sh=fw.clone().multiplyScalar(-pr*0.75+(s==='Left'?0.03:-0.03));for(const n of ['Foot','ToeBase','Leg'])P[J[s+n]].add(sh);}
+  // legs: nearly straight, hips stacked over the feet (the clip stands in a half-crouch with the hips pushed forward)
+  {const fm=P[J.LeftFoot].clone().add(P[J.RightFoot]).multiplyScalar(0.5);let L=0;for(const s of ['Left','Right'])L+=P[J[s+'UpLeg']].distanceTo(P[J[s+'Leg']])+P[J[s+'Leg']].distanceTo(P[J[s+'Foot']]);L/=2;
+   const hipDrop=P[J.Hips].y-(P[J.LeftUpLeg].y+P[J.RightUpLeg].y)/2;const want=new V3(fm.x,fm.y+L*0.975+hipDrop,fm.z).addScaledVector(fw,-0.015);const sh=want.sub(P[J.Hips]);
+   for(const j of [J.Hips,J.Spine,J.LeftUpLeg,J.RightUpLeg,...above])P[j].add(sh);
+   for(const s of ['Left','Right']){const hp=P[J[s+'UpLeg']],ft=P[J[s+'Foot']],kn=P[J[s+'Leg']];const a=hp.distanceTo(kn),b=kn.distanceTo(ft),c=hp.distanceTo(ft);
+     const k=hp.clone().lerp(ft,a/(a+b));const bend=Math.sqrt(Math.max(0,a*a-Math.pow(c*a/(a+b),2)));kn.copy(k).addScaledVector(fw,Math.max(0.015,bend));}}
+  rot(J.Hips,J.Spine,dir([1,0.02]),[J.Spine,...above]);rot(J.Spine,J.Neck,dir([1,0.07]),above);
+  // head: rest carriage, chin slightly down
+  rot(J.Neck,J.HeadTop_End,dir(RS.hd).addScaledVector(fw,0.06).normalize(),[J.Head,J.HeadTop_End]);};
 // combos: he can't die mid-gesture or mid-sequence (except clean kills like a beheading); the death lands when it ends
 function comboHold(){try{if(SEQ.on)return true;const m=Math.min(innerWidth,innerHeight);for(const p of PTR.values()){if(p.mode!=='swipe')continue;let L=0;const P=p.path;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(L>0.45*m)return true;}}catch(e){}return false;}
 {const D0=Dummy.prototype.die;Dummy.prototype.die=function(why,hard){if(!hard&&this.alive&&comboHold()){this.pendingDie=this.pendingDie||why;if(this.hp<1)this.hp=1;return;}return D0.call(this,why,hard);};
  const U2=Dummy.prototype.update;Dummy.prototype.update=function(dt){if(this.pendingDie&&!comboHold()){const w=this.pendingDie;this.pendingDie=null;if(this.alive)this.die(w);}if(this.pendingDie&&this.blood<0.31)this.blood=0.31;U2.call(this,dt);};}
+// ===== combo-only kills =====
+// Every landed hit counts toward a combo if it comes within 0.9 s of the last one. Single hits can take him to the edge
+// (1 HP, bleeding, knocked down) but he only dies once you're 3 hits into a combo, inside a gesture combo, or within
+// the 0.8 s coyote window after one. Until then he stays alive and the HUD says FINISH HIM.
+const CMB={n:0,t:-9,ok:-9};
+function comboOK(){const now=performance.now()/1000;return SEQ.on||CMB.n>=3||now-CMB.ok<0.8;}
+{const C0=contact;contact=function(h,dir,pw,kind,meta){const now=performance.now()/1000;if(now-CMB.t<0.15){}else if(now-CMB.t<0.9)CMB.n++;else CMB.n=1;CMB.t=now;if(CMB.n>=3||SEQ.on)CMB.ok=now;
+   if(CMB.n>=2&&!SEQ.on)HUD.chain(CMB.n,now-(CMB.rt||-9)<0.3?CMB.rs:'COMBO');return C0.apply(this,arguments);};
+ const S0=Dummy.prototype.sever;Dummy.prototype.sever=function(R){if(/^(Head|Neck|Spine|Spine2)$/.test(R)&&this.alive&&!comboOK())return false;return S0.apply(this,arguments);};
+ const G0=Dummy.prototype.gibHead;Dummy.prototype.gibHead=function(){if(this.alive&&!comboOK()){this.stun+=0.6;return;}return G0.apply(this,arguments);};
+ const D1=Dummy.prototype.die;Dummy.prototype.die=function(why,hard){if(this.alive&&!comboOK()&&!this.fin){if(this.hp<1)this.hp=1;if(this.blood<0.32)this.blood=0.32;this.edge=why;if(!this.edgeShown){this.edgeShown=1;HUD.msg('FINISH HIM');HUD.sub('COMBO TO KILL');}return;}return D1.call(this,why,hard);};
+ const U3=Dummy.prototype.update;Dummy.prototype.update=function(dt){if(this.edge&&this.alive&&comboOK()&&!comboHold()){const w=this.edge;this.edge=null;this.fin=1;this.die(w);this.fin=0;}
+   if(this.edge&&this.alive){if(this.blood<0.32)this.blood=0.32;this.bleed=Math.min(this.bleed,0.01);}U3.call(this,dt);};}
+
+{const SP0=spawn;spawn=function(){CMB.n=0;CMB.ok=-9;CMB.t=-9;return SP0.apply(this,arguments);};}
 
 // ================= GRAPHICS: silhouettes, face shapes, eyes, hair strands, cloth + OIT, bevels, edge wear, weapon blood =================
 const GFX={opt:{smooth:true,hair:'a2c',oit:true,cloth:true},stats:{}};
@@ -5193,10 +5219,10 @@ const ARMB=/^(Left|Right)(Arm|ForeArm|Hand)/;
 const PA={};
 function makeArms(){const w=new THREE.Group();scene.add(w);const model=THREE.SkeletonUtils.clone(avatarGLTF.scene);w.add(model);
   model.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;
-    if(!/Body|Outfit_Top/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();o.material.side=THREE.DoubleSide;
+    if(!/Body/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();o.material.side=THREE.DoubleSide;
     if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.55;o.material.color.multiplyScalar(0.72);PA.skin=o.material;PA.skin0=o.material.color.clone();}
     const g=o.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,idx=g.index,bones=o.skeleton.bones;const ok=new Uint8Array(si.count);
-    for(let v=0;v<si.count;v++){let bw=-1,bi=0;for(let k=0;k<4;k++){const x=GC(sw,v,k);if(x>bw){bw=x;bi=GC(si,v,k);}}ok[v]=ARMB.test(bones[bi].name.replace(/^mixamorig:?/,''))?1:0;}
+    for(let v=0;v<si.count;v++){let bw=-1,bi=0;for(let k=0;k<4;k++){const x=GC(sw,v,k);if(x>bw){bw=x;bi=GC(si,v,k);}}ok[v]=/^(Left|Right)(ForeArm|Hand)/.test(bones[bi].name.replace(/^mixamorig:?/,''))?1:0;}
     const keep=[];for(let t=0;t<idx.count;t+=3){const a=idx.getX(t),b=idx.getX(t+1),c=idx.getX(t+2);if(ok[a]&&ok[b]&&ok[c])keep.push(a,b,c);}const ng=g.clone();ng.setIndex(keep);o.geometry=ng;});
   const rig=new Rig(w,model);rig.capRest();
   // finger curl axes, found from the rest hand: curl folds each finger toward the palm
@@ -5387,7 +5413,12 @@ function updArms(dt){CAM.lunge=Math.max(0,CAM.lunge-dt*3);
   // reach: if a fist or blade goes past arm's length, the whole body leans in
   let off=new V3();for(let i=0;i<2;i++){const A=arms[i];const S=PA.sh[i];const dl=A.pos.distanceTo(S)-(PA.L1+PA.L2+0.04);if(dl>0){const o=_v.subVectors(A.pos,S).normalize().multiplyScalar(dl);if(o.length()>off.length())off.copy(o);}}
   PA.off=(PA.off||new V3()).lerp(off,Math.min(1,dt*30));PA.w.position.copy(PA.base).add(PA.off);
-  for(let i=0;i<2;i++){SH[i].copy(PA.sh[i]).add(PA.off);solveArm(arms[i],SH[i],arms[i].pos);}poseArms();placeWeapon();}
+  for(let i=0;i<2;i++){SH[i].copy(PA.sh[i]).add(PA.off);solveArm(arms[i],SH[i],arms[i].pos);}poseArms();placeWeapon();placeCuffs();}
+// rolled-up shirt sleeves over your forearms (the arm mesh stops just past the elbow, inside the cuff)
+const CUFF=(()=>{const pts=[[0.0,0],[0.047,0.004],[0.053,0.03],[0.05,0.09],[0.046,0.118],[0.054,0.126],[0.055,0.138],[0.047,0.146]].map(p=>new THREE.Vector2(p[0],p[1]));
+  const g=new THREE.LatheGeometry(pts,20);const m=new THREE.MeshStandardMaterial({color:0x22262a,roughness:0.92,metalness:0,side:THREE.DoubleSide});return [0,1].map(()=>{const c=new THREE.Mesh(g,m);c.frustumCulled=false;scene.add(c);return c;});})();
+function placeCuffs(){for(let i=0;i<2;i++){const A=arms[i];const fb=PA.rig.bones[A.nm+'ForeArm'],hb=PA.rig.bones[A.nm+'Hand'];if(!fb||!hb)continue;const e=fb.getWorldPosition(new V3()),w=hb.getWorldPosition(new V3());const d=w.clone().sub(e);const L=d.length();d.normalize();
+  const c=CUFF[i];c.position.copy(e).addScaledVector(d,-0.012);c.quaternion.setFromUnitVectors(new V3(0,1,0),d);c.scale.set(1,L/0.25,1);}}
 
 // ---------- input: tap / swipe / hold, multi-touch ----------
 const PTR=new Map();const ov=$('ov'),og=ov.getContext('2d');const trails=[];const SW={n:0,t:-9};
@@ -5412,7 +5443,7 @@ function swingQuality(p,spd){const P=p.path,m=Math.min(innerWidth,innerHeight);l
   const n=Math.min(8,P.length-1);let turn=0,cnt=0;for(let i=P.length-n;i<P.length-1;i++){if(i<1)continue;const a=Math.atan2(P[i][1]-P[i-1][1],P[i][0]-P[i-1][0]),b=Math.atan2(P[i+1][1]-P[i][1],P[i+1][0]-P[i][0]);let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));turn+=Math.abs(d);cnt++;}
   const wob=cnt?turn/cnt:0;const sF=clamp((spd-0.5)/(W.heavy?2.3:1.9),0,1),wF=clamp(run/(W.heavy?0.34:0.26),0.12,1),lF=clamp(1.15-wob*1.5,0.3,1),aF=clamp(spd/Math.max(0.01,p.vmax||spd),0.5,1);
   return clamp(Math.pow(sF,1.1)*wF*lF*(0.6+0.4*aF),0,1);}
-function rateSwing(q){const r=q<0.25?'WEAK':q<0.5?'OK':q<0.72?'GOOD':q<0.88?'CLEAN':'PERFECT';HUD.sub(r+' SWING  '+Math.round(q*100)+'%');if(q>=0.88){hitstop(0.09);CAM.shake=Math.max(CAM.shake,0.6);}}
+function rateSwing(q){const r=q<0.25?'WEAK':q<0.5?'OK':q<0.72?'GOOD':q<0.88?'CLEAN':'PERFECT';HUD.sub(r+' SWING  '+Math.round(q*100)+'%');CMB.rs=r+' '+Math.round(q*100)+'%';CMB.rt=performance.now()/1000;if(q>=0.88){hitstop(0.09);CAM.shake=Math.max(CAM.shake,0.6);}}
 function onUp(e){const p=PTR.get(e.pointerId);if(!p)return;PTR.delete(e.pointerId);const el=performance.now()-p.t0;
   if(p.mode==='grab'){grabRelease(p);return;}
   if(p.mode==='swipe'){const g=gesture(p);if(g)SEQ.run(g,p);return;}
