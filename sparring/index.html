@@ -5679,10 +5679,22 @@ function shotgunGore(L){const G=new Map();for(const e of L){const k=(e.h.d._gid|
     d.bleed+=0.02*power;sndFlesh(1.4);noiseHit(0.12,2500,300,0.7,'lowpass');
     // a fist-sized crater you can see into
     try{HITPW=Math.min(2.6,power*0.6);const pr=new V3().crossVectors(dir,Math.abs(dir.y)<0.9?new V3(0,1,0):new V3(1,0,0)).normalize();d.gashHit(z,ax,pr,dir,0.05,'crater');}catch(e){console.error(e);}
+    // a shotgun blast to the head blows it apart, combo or not
+    if(zone==='head'&&power>=1.4&&!d.gibbed.Head){CMB.ok=performance.now()/1000;d.fin=1;try{d.gibHead(dir.clone());}catch(e){console.error(e);}d.fin=0;if(d.gibbed.Head){HUD.msg('HEAD EXPLODED');if(typeof KSL!=='undefined')KSL=0.9;if(d.alive){d.fin=1;d.die('HEAD EXPLODED',true);d.fin=0;}}continue;}
     // limbs blown off at close range
     if(/arm|forearm|thigh|shin/.test(zone)&&power>=2.4){const root=cutRoot(zone,h.t,z);if(root){try{if(d.sever(root,dir)){HUD.msg(/Hand|ForeArm|Arm/.test(root)?'ARM BLOWN OFF':'LEG BLOWN OFF');voice(d,'scream');d.stun+=0.8;}}catch(e){console.error(e);}}}
     else if(power>=2.4&&(zone==='chest'||zone==='gut'))HUD.sub(zone==='gut'?'GUTTED':'CHEST BLOWN OPEN');}}
 window.__fire=(x,y)=>fireGun(x,y);
+
+// ---------- calmer bodies: hits shove him less, limp bodies settle instead of jiggling and flying ----------
+{const AV=Dummy.prototype.addVel,IM=Dummy.prototype.impulse;const cap=(v,m)=>{const l=v.length();return l>m?v.clone().multiplyScalar(m/l):v;};
+ Dummy.prototype.addVel=function(i,v){const lim=this.alive&&this.conscious?3.2:2.2;return AV.call(this,i,cap(v.clone().multiplyScalar(this.alive?0.6:0.45),lim));};
+ Dummy.prototype.impulse=function(i,v){const k=this.im[i]||1;const lim=(this.alive?3.2:2.2)/k;return IM.call(this,i,cap(v.clone().multiplyScalar(0.6),lim));};}
+{const SB=Dummy.prototype.sub;Dummy.prototype.sub=function(h){const r=SB.apply(this,arguments);const limp=!this.alive||(this.fallen&&!this.conscious);
+  if(limp||this.fallen){const P=this.p,O=this.o,k=limp?0.035:0.015;for(let i=0;i<P.length;i++){const vx=P[i].x-O[i].x,vy=P[i].y-O[i].y,vz=P[i].z-O[i].z;
+    // settle: bleed off velocity, and kill tiny vibrations entirely
+    if(vx*vx+vy*vy+vz*vz<(0.12/120)*(0.12/120))O[i].copy(P[i]);else O[i].lerp(P[i],k);}}return r;};}
+{const DI=Dummy.prototype.die;Dummy.prototype.die=function(){const a=this.alive;const r=DI.apply(this,arguments);if(a&&!this.alive)this.twitch=Math.min(this.twitch||0,2)*0.5;return r;};}
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
