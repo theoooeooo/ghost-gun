@@ -12,15 +12,14 @@ html,body{-webkit-text-size-adjust:100%;margin:0;height:100%;background:#000;ove
 #top b{color:#ff8a72}
 #stat{position:fixed;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 18px);text-align:center;font-size:10px;letter-spacing:1px;pointer-events:none;opacity:.7;text-shadow:0 1px 3px #000;padding:0 8px}
 #msg{position:fixed;left:0;right:0;top:20%;text-align:center;font-size:24px;font-weight:800;letter-spacing:4px;color:#ffd6c8;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .35s;pointer-events:none}
-#sub{position:fixed;left:0;right:0;top:calc(20% + 36px);text-align:center;font-size:13px;letter-spacing:2px;color:#f0c0a8;opacity:0;transition:opacity .35s;pointer-events:none;text-shadow:0 1px 4px #000}
+#sub{transition:opacity .35s,transform .09s;position:fixed;left:0;right:0;top:calc(20% + 36px);text-align:center;font-size:13px;letter-spacing:2px;color:#f0c0a8;opacity:0;transition:opacity .35s;pointer-events:none;text-shadow:0 1px 4px #000}
 #bar{position:fixed;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;padding:0 8px;pointer-events:none}
 .b{-webkit-touch-callout:none;touch-action:none;pointer-events:auto;background:rgba(18,17,15,.62);border:1px solid rgba(230,225,214,.28);color:#e6e1d6;border-radius:10px;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:56px;height:52px;padding:0 4px}
 .b i{font-style:normal;font-size:20px;line-height:1}
 .b.on{background:rgba(170,40,30,.6);border-color:#ff8a72}
 .b.lock{opacity:.35}
 #side{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 64px);display:flex;flex-direction:column;gap:8px;pointer-events:none}
-#bCombo{width:84px;height:84px;border-radius:50%;font-size:12px;border-color:#ff8a72;background:rgba(150,30,20,.55)}
-#bCombo.off{opacity:.35}
+#bSpots{width:64px;height:48px;font-size:10px;line-height:1.2;text-align:center}
 #lside{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 64px);display:flex;flex-direction:column;gap:8px;pointer-events:none}
 #lside .b{height:34px;min-width:84px}
 #hint{position:fixed;left:0;right:0;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 160px);text-align:center;font-size:11px;letter-spacing:1px;opacity:.75;pointer-events:none;text-shadow:0 1px 3px #000;transition:opacity 1s}
@@ -37,13 +36,13 @@ html,body{-webkit-text-size-adjust:100%;margin:0;height:100%;background:#000;ove
 <div id="top">SPARRING PARTNER · <b>PLAYTEST</b> · KILLS <span id="kills">0</span></div>
 <div id="stat"></div>
 <div id="msg"></div><div id="sub"></div>
-<div id="hint">TAP = strike · SWIPE = swing / slash · HOLD = grab, drag, let go to throw<br>drag slowly on empty space to walk around him</div>
+<div id="hint">TAP fast = punch / stab combos · SWIPE = swing / slash, faster = harder<br>DRAW a circle, zigzag, chop down or swipe up through him for a combo · HOLD = grab</div>
 <div id="lside"><div class="b" id="bNext">NEW DUMMY</div><div class="b" id="bSlow">SLOW-MO</div></div>
-<div id="side"><div class="b" id="bCombo">COMBO</div></div>
+<div id="side"><div class="b" id="bSpots">WEAK<br>SPOTS</div></div>
 <div id="bar"></div>
 <div id="intro"><h1>SPARRING PARTNER</h1><h2>LEECHPEER · SANDBOX PLAYTEST</h2>
 <p>A ragdoll test dummy. Your hands, then a knife, a pipe, a mace, a katana.</p>
-<p>TAP a spot to strike it. SWIPE through him to swing or slash. HOLD on him to grab, drag, and let go to throw.<br>COMBO: tap the 3-5 lit spots in time for a finisher.</p>
+<p>TAP fast for punch and stab combos. SWIPE through him to swing or slash: faster hits harder. DRAW a shape through him (circle, zigzag, chop down, swipe up) to unleash a combo. HOLD to grab, drag, throw.<br>Throat, wrists, inner thighs, temple, heart and liver are weak spots.</p>
 <p style="opacity:.5">Contains graphic violence.</p>
 <div id="load">LOADING</div></div>
 <script>/**
@@ -4334,6 +4333,9 @@ class Rig{
 
 // ---------- ragdoll constants ----------
 const RADII=[.13,.13,.14,.07,.1,.09,.07,.05,.045,.07,.05,.045,.09,.07,.05,.035,.09,.07,.05,.035];
+const SELFC=(()=>{const L=[],lim=['LeftForeArm','LeftHand','RightForeArm','RightHand','LeftLeg','LeftFoot','RightLeg','RightFoot'],tor=['Hips','Spine','Spine2'];
+  for(const a of lim)for(const b of tor){if(/Leg|Foot/.test(a)&&b==='Hips')continue;L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.92]);}
+  for(const [a,b] of [['LeftHand','RightHand'],['LeftForeArm','RightForeArm'],['LeftLeg','RightLeg'],['LeftFoot','RightFoot'],['LeftHand','Head'],['RightHand','Head'],['LeftForeArm','Head'],['RightForeArm','Head'],['LeftHand','LeftLeg'],['RightHand','RightLeg']])L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.9]);return L;})();
 const DAMPB=JN.map(n=>/Hand|ForeArm|Foot|Toe/.test(n)?0.975:/Head/.test(n)?0.985:0.99);
 const MASS=[12,10,12,2,4,1,2.5,1.5,.6,2.5,1.5,.6,8,4,1,.3,8,4,1,.3];
 // how hard each joint is held to the pose while he has muscle
@@ -4422,7 +4424,7 @@ class Dummy{
     // state
     this.root=new V3(x,0,z);this.rootV=new V3();this.yaw=yaw||0;this.alive=true;this.conscious=true;this.hp=100;this.blood=1;this.bleed=0;
     this.muscle=1;this.mus=1;this.stun=0;this.fallen=false;this.downT=0;this.koT=0;this.guard=0;this.alert=0;this.broken={};this.cuts=[];this.ghost={};
-    this.wounds=[];this.stumps=[];this.spurts=[];this.pools=[];this.guts=[];this.gibbed={};this.clutch=null;this.atk=null;this.atkT=rnd(4,7);this.grab=[];this.hitCount=0;this.rise=0;
+    this.wounds=[];this.stumps=[];this.spurts=[];this.pools=[];this.guts=[];this.gibbed={};this.clutch=null;this.atk=null;this.atkT=rnd(4,7);this.grab=[];this.hitCount=0;this.rise=0;this.react={gut:0,head:0,kL:0,kR:0};this.block=null;this.brace=0;this.twitch=0;this.twT=0;this.crumple=0;
     this.feet=[{f:J.LeftFoot,t:J.LeftToeBase,k:J.LeftLeg,pos:new V3(),st:null},{f:J.RightFoot,t:J.RightToeBase,k:J.RightLeg,pos:new V3(),st:null}];
     this.targets(0,true);{const sv=_a(this.Pl,'LeftArm',this.Pl,'RightArm');const hv=_a(this.Pl,'LeftUpLeg',this.Pl,'RightUpLeg');sv.add(hv);const f=new V3().crossVectors(sv,new V3(0,1,0));this.yaw0=Math.atan2(f.x,f.z);this.targets(0,true);}
     this.p=this.T.map(v=>v.clone());this.o=this.T.map(v=>v.clone());this.im=MASS.map(m=>1/m);this.rad=RADII.slice();this.damp=DAMPB.slice();this.piece=new Array(NJ).fill(0);
@@ -4437,7 +4439,10 @@ class Dummy{
     L('Neck','Head');L('Head','HeadTop_End');L('Neck','HeadTop_End',0.92,1);L('Spine2','Head',0.75,1.03);L('LeftArm','Head',0.6,1.3,0.5);L('RightArm','Head',0.6,1.3,0.5);
     for(const s of ['Left','Right']){L(s+'Arm',s+'ForeArm');L(s+'ForeArm',s+'Hand');L(s+'Arm',s+'Hand',0.35,1);
       L(s+'UpLeg',s+'Leg');L(s+'Leg',s+'Foot');L(s+'Foot',s+'ToeBase');L(s+'Leg',s+'ToeBase');L(s+'UpLeg',s+'Foot',0.45,1);L('Spine',s+'Leg',0.55,1.6,0.5);}
-    L('LeftLeg','RightLeg',0.25,9,0.6);L('LeftFoot','RightFoot',0.2,9,0.6);}
+    L('LeftLeg','RightLeg',0.25,9,0.6);L('LeftFoot','RightFoot',0.2,9,0.6);
+    // anatomy: the spine only bends so far, the head can't fold into the chest, thighs can't fold into the ribs, elbows can't pass through the chest
+    L('Spine2','HeadTop_End',0.86,1.02);L('Hips','Neck',0.84,1.02);L('Hips','Head',0.8,1.02);L('Spine','Head',0.8,1.03);
+    for(const [s,o] of [['Left','Right'],['Right','Left']]){L(s+'Leg','Spine2',0.5,1.5,0.6);L(s+'ForeArm',o+'Arm',0.62,9,0.5);L(s+'Hand',o+'Arm',0.3,9,0.3);L(s+'Leg','Neck',0.42,9,0.5);L(s+'Foot','Spine2',0.35,9,0.4);}}
   get main(){return this.piece[J.Hips];}
   // pose targets from the idle clip, plus guard, attack and clutch overlays
   targets(dt,first){this.mixer.update(dt);this.srcW.updateMatrixWorld(true);this.srcRig.readJoints(this.Pl);
@@ -4459,8 +4464,22 @@ class Dummy{
       const sh=P[J.RightArm];const back=sh.clone().addScaledVector(fw,-0.05).addScaledVector(lf,-0.12).add(new V3(0,0.02,0));const out=sh.clone().addScaledVector(fw,0.62).addScaledVector(lf,0.12).add(new V3(0,0.05,0));
       const hand=back.lerp(out,ph);P[J.RightHand].lerp(hand,k);P[J.RightForeArm].lerp(sh.clone().lerp(hand,0.5).add(new V3(0,-0.08,0)),k);
       P[J.Spine2].addScaledVector(lf,0.04*ph*k).addScaledVector(fw,0.05*ph*k);P[J.LeftArm].addScaledVector(fw,-0.05*ph*k);P[J.RightArm].addScaledVector(fw,0.1*ph*k);}
-    if(this.clutch!=null){const w=Math.min(1,this.clutchT*3);const cp=P[J[this.clutch]].clone().addScaledVector(fw,0.06);P[J.LeftHand].lerp(cp.clone().addScaledVector(lf,0.03),w);P[J.RightHand].lerp(cp.clone().addScaledVector(lf,-0.03),w);
-      P[J.LeftForeArm].lerp(P[J.LeftArm].clone().lerp(cp,0.5).addScaledVector(fw,0.1).add(new V3(0,-0.12,0)),w);P[J.RightForeArm].lerp(P[J.RightArm].clone().lerp(cp,0.5).addScaledVector(fw,0.1).add(new V3(0,-0.12,0)),w);
+    const R=this.react;
+    // gut: doubles over, hands go to the belly, knees give a little
+    if(R.gut>0.02){const g=Math.min(1,R.gut);for(const [n,f,dn] of [['Spine2',0.1,0.06],['Neck',0.2,0.14],['Head',0.26,0.2],['HeadTop_End',0.34,0.24],['LeftArm',0.12,0.08],['RightArm',0.12,0.08]]){P[J[n]].addScaledVector(fw,f*g);P[J[n]].y-=dn*g;}
+      for(const n of ['Hips','Spine'])P[J[n]].y-=0.06*g;for(const n of ['Hips'])P[J[n]].addScaledVector(fw,-0.05*g);for(const n of ['LeftLeg','RightLeg']){P[J[n]].addScaledVector(fw,0.07*g);P[J[n]].y-=0.03*g;}
+      const belly=P[J.Spine].clone().addScaledVector(fw,0.14);for(const sd of ['Left','Right']){P[J[sd+'Hand']].lerp(belly.clone().addScaledVector(lf,sd==='Left'?0.06:-0.06),0.7*g);P[J[sd+'ForeArm']].lerp(P[J[sd+'Arm']].clone().lerp(belly,0.55).addScaledVector(fw,0.02),0.6*g);}}
+    // head: snaps back and he shakes it off
+    if(R.head>0.02){const k=Math.min(1,R.head);P[J.Head].addScaledVector(fw,-0.03*k);P[J.HeadTop_End].addScaledVector(fw,-0.08*k).addScaledVector(lf,0.05*k*Math.sin((this.wtS||0)*14));}
+    // a hurt leg buckles
+    for(const [sd,key] of [['Left','kL'],['Right','kR']]){const k=Math.min(1.3,R[key]);if(k<0.02)continue;P[J[sd+'Leg']].addScaledVector(fw,0.12*k);P[J[sd+'Leg']].y-=0.1*k;for(const n of ['Hips','Spine','Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','LeftUpLeg','RightUpLeg'])P[J[n]].y-=0.09*k*(k>1?1.8:1);P[J[sd+'UpLeg']].y-=0.04*k;}
+    // he throws a hand up at what's coming
+    if(this.block){const B=this.block;const sd=B.side;const k=B.up;const bp=B.pt.clone().sub(this.root);const dy0=-(this.yaw-this.yaw0),c0=Math.cos(dy0),s0=Math.sin(dy0);const lp=new V3(bp.x*c0+bp.z*s0,B.pt.y,-bp.x*s0+bp.z*c0).addScaledVector(fw,0.12);
+      P[J[sd+'Hand']].lerp(lp,k);P[J[sd+'ForeArm']].lerp(P[J[sd+'Arm']].clone().lerp(lp,0.5).addScaledVector(fw,0.1).add(new V3(0,-0.08,0)),k);P[J.Head].addScaledVector(fw,-0.02*k);P[J.HeadTop_End].addScaledVector(fw,-0.05*k);}
+    if(this.clutch!=null){const w=Math.min(1,this.clutchT*3);const cj=this.clutch;const cp=P[J[cj]].clone().addScaledVector(fw,0.06);const own=/^(Left|Right)/.test(cj)&&/Arm|Hand/.test(cj)?cj.match(/^(Left|Right)/)[1]:null;
+      for(const sd of ['Left','Right']){if(sd===own)continue;P[J[sd+'Hand']].lerp(cp.clone().addScaledVector(lf,own?0:(sd==='Left'?0.03:-0.03)),w);P[J[sd+'ForeArm']].lerp(P[J[sd+'Arm']].clone().lerp(cp,0.5).addScaledVector(fw,0.1).add(new V3(0,-0.12,0)),w);}
+      if(own){P[J[own+'Hand']].lerp(P[J[own+'ForeArm']].clone().addScaledVector(fw,0.08).add(new V3(0,-0.1,0)),w*0.6);}
+      if(/Leg/.test(cj)){for(const n of ['Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm'])P[J[n]].addScaledVector(fw,0.08*w).y-=0.06*w;}
       P[J.Head].addScaledVector(fw,0.04*w);P[J.HeadTop_End].addScaledVector(fw,0.09*w);}
     // into the world: yaw about the root
     const dy=this.yaw-this.yaw0,cy=Math.cos(dy),sy=Math.sin(dy);
@@ -4471,16 +4490,23 @@ class Dummy{
         for(const j of [F.f,F.t])this.T[j].add(off);this.T[F.k].addScaledVector(off,0.6);this.T[F.f].y+=F.lift||0;this.T[F.t].y+=(F.lift||0)*0.7;}}}
   ix(){const self=this;return (b,n)=>{const j=J[n],bp=self.piece[J[BJ[b]]];if(self.piece[j]===bp)return j;const g=self.ghost[j];return g!=null&&self.piece[g]===bp?g:j;};}
   update(dt){
-    this.stun=Math.max(0,this.stun-dt*1.6);voiceCd-=dt*0;
+    this.stun=Math.max(0,this.stun-dt*1.6);voiceCd-=dt*0;this.wtS=(this.wtS||0)+dt;
+    const Rr=this.react;Rr.gut=Math.max(0,Rr.gut-dt*0.45);Rr.head=Math.max(0,Rr.head-dt*1.2);for(const k of ['kL','kR']){const lim=this.broken[k==='kL'?'LeftKnee':'RightKnee']?1:0;Rr[k]=Math.max(lim*0,Rr[k]-dt*0.35);}
+    if(this.block){this.block.t+=dt;this.block.up=Math.min(1,this.block.t/0.13);if(this.block.t>0.7)this.block=null;}
+    if(!this.alive&&this.twitch>0){this.twitch-=dt;this.twT-=dt;if(this.twT<=0){this.twT=rnd(0.08,0.45);const js=[J.LeftHand,J.RightHand,J.LeftFoot,J.RightFoot,J.LeftForeArm,J.RightForeArm,J.Head,J.LeftLeg,J.RightLeg];const j=js[(Math.random()*js.length)|0];
+      if(this.piece[j]===this.main)this.addVel(j,new V3(rnd(-1,1),rnd(0,1.2),rnd(-1,1)).multiplyScalar(rnd(0.6,2.2)*Math.min(1,this.twitch/2)));}}
+    if(this.brace>0)this.brace-=dt;if(this.crumple>0)this.crumple-=dt;
     const standing=this.alive&&this.conscious&&!this.fallen;
     // muscle: what holds him up
     let want=this.alive&&this.conscious?1:0;if(this.fallen&&!this.rise)want=0;if(this.blood<0.45)want=Math.min(want,0.2);
-    this.muscle+=(want-this.muscle)*Math.min(1,dt*(want>this.muscle?2.5:6));this.mus=Math.max(0,this.muscle-this.stun)*(this.rise?Math.min(1,this.rise*this.rise):1);
+    this.muscle+=(want-this.muscle)*Math.min(1,dt*(want>this.muscle?2.5:this.crumple>0?2.2:6));this.mus=Math.max(0,this.muscle-this.stun)*(this.rise?Math.min(1,this.rise*this.rise):1);
     if(this.alert>0)this.alert-=dt;this.guard+=((standing&&this.alert>0?1:0)-this.guard)*Math.min(1,dt*4);
     if(this.clutch!=null)this.clutchT+=dt;
     // facing: turn to the player
     if(standing&&!this.atk){const want=Math.atan2(camera.position.x-this.root.x,camera.position.z-this.root.z);let d=want-this.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));this.yaw+=clamp(d,-2*dt,2*dt);}
     // he swings back sometimes
+    // hurt and scared: he backs off, keeping his guard up
+    if(standing&&this.hitCount>0&&!this.atk&&(this.hp<70||this.react.gut>0.5)&&!this.grab.length){const ax=this.root.x-camera.position.x,az=this.root.z-camera.position.z,al=Math.hypot(ax,az)||1;if(al<2.4){this.rootV.x+=ax/al*dt*1.1;this.rootV.z+=az/al*dt*1.1;}}
     if(standing&&this.hitCount>0&&!this.grab.length){this.atkT-=dt;if(this.atkT<=0&&!this.atk&&!COMBO.on){this.atk={t:0};this.atkT=rnd(3.5,7);}}
     if(this.atk){this.atk.t+=dt;if(!this.atk.hit&&this.atk.t>0.4){this.atk.hit=true;const hp=this.p[J.RightHand];if(hp.distanceTo(camera.position)<0.55)playerHit();}if(this.atk.t>0.8||!standing)this.atk=null;}
     // balance and stepping
@@ -4513,14 +4539,17 @@ class Dummy{
       if(d>0.11){F.st={a:F.pos.clone(),b:ideal.clone().addScaledVector(this.rootV,0.18),t:0,dur:clamp(0.3-d*0.2,0.15,0.28)};break;}}}
   idealFoot(F){const P=this.Pl;const dy=this.yaw-this.yaw0,cy=Math.cos(dy),sy=Math.sin(dy);const p=P[F.f];return new V3(p.x*cy+p.z*sy+this.root.x,p.y,-p.x*sy+p.z*cy+this.root.z);}
   cutAny(list){for(const n of list)if(this.cuts.some(c=>c.R===J[n]))return true;return false;}
-  fall(){if(this.fallen)return;this.fallen=true;this.downT=0;this.rise=0;this.atk=null;this.guard=0;for(const F of this.feet)F.st=null;setTimeout(()=>sfx('fall',{vol:1.2}),rnd(400,700));}
+  fall(){if(this.fallen)return;this.fallen=true;if(this.alive&&this.conscious)this.brace=0.8;else this.crumple=0.6;this.downT=0;this.rise=0;this.atk=null;this.guard=0;for(const F of this.feet)F.st=null;setTimeout(()=>sfx('fall',{vol:1.2}),rnd(400,700));}
   sub(h){const P=this.p,O=this.o,N=P.length,mus=this.mus,main=this.main;
     for(let i=0;i<N;i++){const p=P[i],o=O[i],dm=this.damp[i]*(i<NJ&&this.piece[i]===main?1-0.025*mus:1);const vx=(p.x-o.x)*dm,vy=(p.y-o.y)*dm,vz=(p.z-o.z)*dm;o.copy(p);p.x+=vx;p.y+=vy-9.8*h*h;p.z+=vz;}
     // muscles pull joints to the pose
     if(mus>0.001){const standing=!this.fallen||this.rise;for(let i=0;i<NJ;i++){if(this.piece[i]!==main)continue;let w=DW[JN[i]];if(this.limp&&this.limp[i])w*=0.05;if(!w)continue;
+        if(this.crumple>0&&/Leg|Foot|Toe/.test(JN[i]))w*=0.08;
         let k=0.07*w*mus;if(standing&&(i===J.LeftFoot||i===J.RightFoot||i===J.LeftToeBase||i===J.RightToeBase))k=0.55*mus;
         if(this.atk&&(i===J.RightHand||i===J.RightForeArm))k*=3;if(this.rise)k*=1.4;
         const t=this.T[i],p=P[i],o=O[i];const cx=(t.x-p.x)*k,cy=(t.y-p.y)*k,cz=(t.z-p.z)*k;p.x+=cx;p.y+=cy;p.z+=cz;o.x+=cx*0.65;o.y+=cy*0.65;o.z+=cz*0.65;}}
+    // falling: hands go out to catch the floor
+    if(this.brace>0&&this.fallen&&!this.rise){for(const sd of ['Left','Right']){const hj=J[sd+'Hand'],sj=J[sd+'Arm'];if(this.piece[hj]!==main)continue;const p=P[hj],tx=P[sj].x+(P[sj].x-P[J.Spine].x)*0.4,tz=P[sj].z+(P[sj].z-P[J.Spine].z)*0.4;const k=0.05;p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k;p.y+=(0.05-p.y)*k*0.6;}}
     // writhing while hurt on the floor
     if(this.fallen&&this.alive&&!this.rise){this.wt=(this.wt||0)+h;const k=0.4+0.6*Math.max(0,Math.sin(this.wt*0.9));
       for(const s of ['Left','Right']){const kn=P[J[s+'Leg']];if(this.piece[J[s+'Leg']]===main)kn.y+=h*h*6*k*(s==='Left'?1:0.5);const hd=P[J[s+'Hand']],w=P[this.woundJ!=null?this.woundJ:J.Spine];if(this.piece[J[s+'Hand']]===main)hd.addScaledVector(_v.subVectors(w,hd),h*h*8);}
@@ -4534,6 +4563,7 @@ class Dummy{
       // knees and elbows bend one way (unless broken)
       if(this.piece[J.LeftUpLeg]===this.piece[J.RightUpLeg]&&this.piece[J.LeftUpLeg]===this.piece[J.Spine]){const fx=_v.subVectors(P[J.LeftUpLeg],P[J.RightUpLeg]),up=_v2.subVectors(P[J.Spine],P[J.Hips]);const fwd=_v3.crossVectors(fx,up).normalize();
         for(const s of ['Left','Right']){if(this.broken[s+'Knee'])continue;const hp=P[J[s+'UpLeg']],kn=P[J[s+'Leg']],ft=P[J[s+'Foot']];if(this.piece[J[s+'Foot']]!==this.piece[J[s+'UpLeg']])continue;const mx=(hp.x+ft.x)/2,my=(hp.y+ft.y)/2,mz=(hp.z+ft.z)/2;const d=(kn.x-mx)*fwd.x+(kn.y-my)*fwd.y+(kn.z-mz)*fwd.z;if(d<0.02)kn.addScaledVector(fwd,(0.02-d)*0.5);}}
+      if(it>6){this.anatomy(P);}
       for(let i=0;i<N;i++){const p=P[i],r=this.rad[i];
         if(p.y<r){p.y=r;const o=O[i];o.x+=(p.x-o.x)*0.5;o.z+=(p.z-o.z)*0.5;}
         for(const B of BOXES){if(p.x>B.min.x-r&&p.x<B.max.x+r&&p.y>B.min.y-r&&p.y<B.max.y+r&&p.z>B.min.z-r&&p.z<B.max.z+r){
@@ -4542,6 +4572,14 @@ class Dummy{
           const o=O[i];o.x+=(p.x-o.x)*0.3;o.z+=(p.z-o.z)*0.3;}}}}
     // body pieces push apart a little so halves don't sink through each other
     if(this.cuts.length){for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){if(this.piece[i]===this.piece[j])continue;const a=P[i],b=P[j];const r=(this.rad[i]+this.rad[j])*0.8;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const f=(r-d)/d*0.5;a.x-=dx*f;a.y-=dy*f;a.z-=dz*f;b.x+=dx*f;b.y+=dy*f;b.z+=dz*f;}}}
+  anatomy(P){const pc=this.piece,m=pc[J.Spine2];if(pc[J.Hips]!==m)return;
+    const lat=_v.subVectors(P[J.LeftArm],P[J.RightArm]),up=_v2.subVectors(P[J.Neck],P[J.Spine]);const fwd=_v3.crossVectors(lat,up).normalize();
+    // elbows bend forward only
+    for(const sd of ['Left','Right']){if(this.broken[sd+'Elbow'])continue;const a=J[sd+'Arm'],f=J[sd+'ForeArm'],hj=J[sd+'Hand'];if(pc[a]!==m||pc[f]!==m||pc[hj]!==m)continue;
+      const u=_v4.subVectors(P[f],P[a]);const ul=u.length()||1;u.divideScalar(ul);const af=fwd.clone().addScaledVector(u,-fwd.dot(u));const al=af.length();if(al<0.35)continue;af.divideScalar(al);
+      const l=new V3().subVectors(P[hj],P[f]);const lp=l.dot(af);if(lp<-0.015){P[hj].addScaledVector(af,(-0.015-lp)*0.6);P[f].addScaledVector(af,(-0.015-lp)*-0.2);}}
+    // limbs don't pass through the torso or each other
+    for(const [i,j,r] of SELFC){if(pc[i]!==pc[j])continue;const a=P[i],b=P[j];const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>=r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const wa=this.im[i],wb=this.im[j];const f=(r-d)/d/(wa+wb);a.x-=dx*f*wa;a.y-=dy*f*wa;a.z-=dz*f*wa;b.x+=dx*f*wb;b.y+=dy*f*wb;b.z+=dz*f*wb;}}
   impulse(i,v){const k=this.im[i];this.o[i].addScaledVector(v,-k/120);}
   addVel(i,v){this.o[i].addScaledVector(v,-1/120);}
   updateMesh(){const P=this.p;this.rig.pose(P,this.ix());this.model.updateMatrixWorld(true);
@@ -4550,7 +4588,7 @@ class Dummy{
     for(const c of roots){const b=this.rig.joints[c.R];b.parent.updateMatrixWorld(true);b.position.copy(P[c.R]);b.parent.worldToLocal(b.position);b.updateMatrixWorld(true);}
     if(this.gibbed.Head)this.rig.joints[J.Head].scale.setScalar(0.001);}
   // ---------- damage ----------
-  die(why,hard){if(!this.alive)return;if(COMBO.on&&!COMBO.cine&&!hard&&this===D){this.hp=Math.max(this.hp,8);return;}this.alive=false;this.conscious=false;this.atk=null;this.fall();voice(this,'die');kills++;$('kills').textContent=kills;HUD.msg(why||'DEAD');later(1.2,()=>{if(D===this)$('bNext').classList.add('on');});}
+  die(why,hard){if(!this.alive)return;this.twitch=rnd(2.5,6);this.crumple=0.6;this.alive=false;this.conscious=false;this.atk=null;this.fall();voice(this,'die');kills++;$('kills').textContent=kills;HUD.msg(why||'DEAD');later(1.2,()=>{if(D===this)$('bNext').classList.add('on');});}
   ko(t){if(!this.conscious)return;this.conscious=false;this.koT=t;this.fall();HUD.msg('KNOCKED OUT');}
   breakJoint(name,power,pt,dir){if(this.broken[name])return false;this.broken[name]=true;sndSnap();voice(this,'scream');this.stun+=0.4;
     const lim={LeftElbow:['LeftArm','LeftHand'],RightElbow:['RightArm','RightHand'],LeftKnee:['LeftUpLeg','LeftFoot'],RightKnee:['RightUpLeg','RightFoot']}[name];
@@ -4564,11 +4602,12 @@ class Dummy{
   bruise(z,pt,dir,s){const b=this.rig.joints[z[0]];const m=new THREE.Mesh(new THREE.PlaneGeometry(s,s),Gore.bruiseM.clone());attachAt(b,m,pt.clone().addScaledVector(dir,-0.005),dir.clone().negate());m.userData.grow=0.55;this.wounds.push(m);}
   stab(z,pt,dir,deep){const b=this.rig.joints[z[0]];const m=new THREE.Mesh(new THREE.PlaneGeometry(0.03,0.03),Gore.woundM);attachAt(b,m,pt.clone().addScaledVector(dir,-0.004),dir.clone().negate());this.wounds.push(m);
     const st=new THREE.Mesh(new THREE.PlaneGeometry(0.12,0.12),Gore.woundM.clone());st.material.opacity=0.6;attachAt(b,st,pt.clone().addScaledVector(dir,-0.003),dir.clone().negate());st.scale.setScalar(0.3);st.userData.grow=1.1;this.wounds.push(st);
-    this.spurts.push(spurtAtPoint(this,b,pt,dir.clone().negate().add(new V3(0,0.2,0)),deep?4:2,deep?0.9:0.4));Gore.spray(pt,dir.clone().negate(),deep?18:8,2.2,0.5,0.008);}
+    this.spurts.push(spurtAtPoint(this,b,pt,dir.clone().negate().add(new V3(0,0.2,0)),deep?4:2,deep?0.9:0.4));Gore.spray(pt,dir.clone().negate(),deep?34:14,2.6,0.5,0.009);this.bleedOut(pt);}
   slash(z,pt,sdir,ndir,len){const b=this.rig.joints[z[0]];const m=new THREE.Mesh(new THREE.PlaneGeometry(len,len*0.12),Gore.slashM);scene.add(m);m.position.copy(pt).addScaledVector(ndir,-0.006);
     const x=sdir.clone().normalize(),zz=ndir.clone().negate().normalize();const y=new V3().crossVectors(zz,x).normalize();x.crossVectors(y,zz);_m.makeBasis(x,y,zz);m.quaternion.setFromRotationMatrix(_m);b.attach(m);this.wounds.push(m);
-    for(let i=0;i<14;i++)Gore.drop(pt.clone().addScaledVector(sdir,rnd(-len/2,len/2)),ndir.clone().negate().multiplyScalar(rnd(0.5,2)).addScaledVector(sdir,rnd(1,3)).add(new V3(0,rnd(0,1),0)),rnd(0.005,0.011));
-    this.spurts.push(spurtAtPoint(this,b,pt,ndir.clone().negate(),2.5,0.5));}
+    for(let i=0;i<30;i++)Gore.drop(pt.clone().addScaledVector(sdir,rnd(-len/2,len/2)),ndir.clone().negate().multiplyScalar(rnd(0.5,2)).addScaledVector(sdir,rnd(1,3)).add(new V3(0,rnd(0,1),0)),rnd(0.005,0.011));
+    this.spurts.push(spurtAtPoint(this,b,pt,ndir.clone().negate(),3.5,0.9));this.bleedOut(pt);}
+  bleedOut(pt){if(this.pools.length<10&&Math.random()<0.6)addPool(this,J.Hips,rnd(0.3,0.6),0.05);}
   // ---------- cutting a piece off ----------
   sever(Rname,dir){const R=J[Rname];if(this.cuts.some(c=>c.R===R))return false;const par=J[JP[Rname]];if(par==null||this.piece[par]!==this.piece[R])return false;
     const np=1+Math.max(0,...this.piece);const own=this.piece[R];const S=new Set(subtree(R).filter(j=>this.piece[j]===own));for(const j of S)this.piece[j]=np;
@@ -4622,6 +4661,10 @@ class Dummy{
     const jaw=new THREE.Mesh(Gore.chunkG[2],Gore.chunkM.skin);jaw.scale.set(0.05,0.02,0.04);jaw.position.set(0,-0.01,0.03);sG.add(jaw);
     scene.add(sG);sG.position.copy(this.p[J.Head]);const up=_v.subVectors(this.p[J.Head],this.p[J.Neck]).normalize();sG.quaternion.setFromUnitVectors(new V3(0,1,0),up);nb.attach(sG);this.stumps.push(sG);
     this.spurts.push(spurtAt(this,'Neck','Head',9,2.4));addPool(this,J.Neck,1.1,0.14);this.die('HEAD CRUSHED',true);}
+  caveSkull(pt,dir){if(this.caved)return;this.caved=true;const hb=this.rig.joints[J.Head];hb.scale.set(1.0,0.84,0.9);sndSnap();noiseHit(0.2,1800,300,0.7,'lowpass');
+    for(let i=0;i<10;i++){const k=['bone','pink','flesh','dark'][(Math.random()*4)|0];Gore.chunk(pt.clone(),dir.clone().multiplyScalar(-rnd(1,3)).add(new V3(rnd(-1.5,1.5),rnd(0.5,2.5),rnd(-1.5,1.5))),k,rnd(0.008,0.022));}
+    const st=new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.16),Gore.woundM.clone());attachAt(hb,st,pt.clone().addScaledVector(dir,-0.01),dir.clone().negate());this.wounds.push(st);
+    this.spurts.push(spurtAtPoint(this,hb,pt,dir.clone().negate().add(new V3(0,0.5,0)),6,1.4));addPool(this,J.Head,0.7,0.1);this.die('SKULL CAVED',true);}
   updateGore(dt){
     for(const w of this.wounds){if(w.userData.grow){const s=w.scale.x;if(s<w.userData.grow)w.scale.setScalar(Math.min(w.userData.grow,s+dt*0.05));if(w.material&&w.material.opacity<0.55&&w.material===w.material)w.material.opacity=Math.min(0.55,w.material.opacity+dt*0.4);}}
     for(const s of this.spurts){s.t+=dt;if(s.t>s.dur)continue;const k=1-s.t/s.dur;const pulse=Math.max(0,Math.sin(s.t*Math.PI*2*1.3));
@@ -4654,8 +4697,9 @@ function segRay(o,d,a,b){ // closest approach between ray o+d*s and segment a-b;
   let s=den>1e-9?(B*E-C*Dd)/den:0,t=den>1e-9?(A*E-B*Dd)/den:E/C;t=clamp(t,0,1);s=(B*t-Dd)/A;if(s<0)s=0;
   const p1=_v3.copy(o).addScaledVector(u,s),p2=_v4.copy(a).addScaledVector(v,t);return {s,t,dist:p1.distanceTo(p2)};}
 function pickBody(x,y,d){d=d||D;if(!d)return null;const nd=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(nd,camera);const o=ray.ray.origin,dir=ray.ray.direction;
-  let best=null;for(let zi=0;zi<ZONES.length;zi++){const z=ZONES[zi];if(d.piece[z[0]]!==d.piece[z[1]])continue;if(z[3]==='head'&&d.gibbed.Head)continue;
-    const a=d.p[z[0]],b=d.p[z[1]];const r=segRay(o,dir,a,b);const rad=z[2]*1.15;if(r.dist<rad){const s=r.s-Math.sqrt(Math.max(0,rad*rad-r.dist*r.dist))*0.7;if(!best||s<best.s)best={zi,z,s,t:r.t,d,pt:o.clone().addScaledVector(dir,s),dir:dir.clone()};}}
+  let best=null;const cands=[];for(let zi=0;zi<ZONES.length;zi++){const z=ZONES[zi];if(d.piece[z[0]]!==d.piece[z[1]])continue;if(z[3]==='head'&&d.gibbed.Head)continue;
+    const a=d.p[z[0]],b=z[3]==='chest'?_v4.copy(d.p[z[0]]).lerp(d.p[z[1]],0.8).clone():d.p[z[1]];const r=segRay(o,dir,a,b);const rad=z[2]*1.15;if(r.dist<rad){const s=r.s-Math.sqrt(Math.max(0,rad*rad-r.dist*r.dist))*0.7;const t=z[3]==='chest'?r.t*0.8:r.t;cands.push({zi,z,s,t,d,q:r.dist/rad,pt:o.clone().addScaledVector(dir,s),dir:dir.clone()});}}
+  if(!cands.length)return null;let near=Math.min(...cands.map(c=>c.s));for(const c of cands){if(c.s<near+0.08&&(!best||c.q<best.q))best=c;}
   return best;}
 function zonePoint(h,out){const z=h.z,d=h.d;out=out||new V3();out.copy(d.p[z[0]]).lerp(d.p[z[1]],h.t);if(h.off)out.add(h.off);return out;}
 
@@ -4674,7 +4718,7 @@ const PA={};
 function makeArms(){const w=new THREE.Group();scene.add(w);const model=THREE.SkeletonUtils.clone(avatarGLTF.scene);w.add(model);
   model.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;
     if(!/Body|Outfit_Top/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();
-    if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.55;o.material.color.multiplyScalar(0.72);}
+    if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.55;o.material.color.multiplyScalar(0.72);PA.skin=o.material;PA.skin0=o.material.color.clone();}
     const g=o.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,idx=g.index,bones=o.skeleton.bones;const ok=new Uint8Array(si.count);
     for(let v=0;v<si.count;v++){let bw=-1,bi=0;for(let k=0;k<4;k++){const x=GC(sw,v,k);if(x>bw){bw=x;bi=GC(si,v,k);}}ok[v]=ARMB.test(bones[bi].name.replace(/^mixamorig:?/,''))?1:0;}
     const keep=[];for(let t=0;t<idx.count;t+=3){const a=idx.getX(t),b=idx.getX(t+1),c=idx.getX(t+2);if(ok[a]&&ok[b]&&ok[c])keep.push(a,b,c);}const ng=g.clone();ng.setIndex(keep);o.geometry=ng;});
@@ -4742,40 +4786,110 @@ function hitstop(t){hitStop=Math.max(hitStop,t);}
 function toCam(p){return camera.worldToLocal(p.clone());}
 function power(){return 1;}
 // apply one contact: h=pick result (body point), dir world, kind, pw (0.3..2)
+// ---------- weak spots: arteries and soft places ----------
+function bodyFrame(d){const P=d.p;const lat=_v.subVectors(P[J.LeftUpLeg],P[J.RightUpLeg]).add(_v2.subVectors(P[J.LeftArm],P[J.RightArm])).normalize().clone();
+  const up=new V3().subVectors(P[J.Neck],P[J.Hips]).normalize();const fwd=new V3().crossVectors(lat,up).normalize();return {lat,up,fwd};}
+const WEAK=[ // name, zone test, where to draw it
+ {n:'THROAT',zone:'neck',test:()=>true,pos:(d,F)=>d.p[J.Neck].clone().lerp(d.p[J.Head],0.35).addScaledVector(F.fwd,0.06)},
+ {n:'L WRIST',zone:'forearm',side:'Left',test:(h)=>h.t>0.66,pos:(d,F)=>d.p[J.LeftForeArm].clone().lerp(d.p[J.LeftHand],0.85)},
+ {n:'R WRIST',zone:'forearm',side:'Right',test:(h)=>h.t>0.66,pos:(d,F)=>d.p[J.RightForeArm].clone().lerp(d.p[J.RightHand],0.85)},
+ {n:'L FEMORAL',zone:'thigh',side:'Left',test:(h,l)=>h.t<0.7&&l.lat<0.0,pos:(d,F)=>d.p[J.LeftUpLeg].clone().lerp(d.p[J.LeftLeg],0.3).addScaledVector(F.lat,-0.05).addScaledVector(F.fwd,0.06)},
+ {n:'R FEMORAL',zone:'thigh',side:'Right',test:(h,l)=>h.t<0.7&&l.lat>0.0,pos:(d,F)=>d.p[J.RightUpLeg].clone().lerp(d.p[J.RightLeg],0.3).addScaledVector(F.lat,0.05).addScaledVector(F.fwd,0.06)},
+ {n:'TEMPLE',zone:'head',test:(h,l)=>Math.abs(l.lat)>0.05,pos:(d,F)=>d.p[J.Head].clone().lerp(d.p[J.HeadTop_End],0.55).addScaledVector(F.lat,0.075)},
+ {n:'EYE',zone:'head',test:(h,l)=>l.fwd>0.03&&h.t<0.75,pos:(d,F)=>d.p[J.Head].clone().lerp(d.p[J.HeadTop_End],0.5).addScaledVector(F.fwd,0.09).addScaledVector(F.lat,0.03)},
+ {n:'HEART',zone:'chest',test:(h,l)=>l.lat>0.02&&h.t<0.75,pos:(d,F)=>d.p[J.Spine2].clone().lerp(d.p[J.Spine],0.15).addScaledVector(F.lat,0.06).addScaledVector(F.fwd,0.13)},
+ {n:'LIVER',zone:'gut',test:(h,l)=>l.lat<-0.03,pos:(d,F)=>d.p[J.Spine].clone().lerp(d.p[J.Spine2],0.3).addScaledVector(F.lat,-0.08).addScaledVector(F.fwd,0.11)},
+ {n:'ARMPIT',zone:'arm',test:(h)=>h.t<0.2,pos:(d,F)=>null}];
+function weakAt(h,pt){const d=h.d,zone=h.z[3];const F=bodyFrame(d);const c=d.p[h.z[0]].clone().lerp(d.p[h.z[1]],h.t);const o=_v3.subVectors(pt,c);const l={lat:o.dot(F.lat),fwd:o.dot(F.fwd)};
+  for(const w of WEAK){if(w.zone!==zone)continue;if(w.side&&!h.z[4].startsWith(w.side))continue;if(w.test(h,l))return w.n;}return null;}
+const SPL=[];function screenBlood(n,big){for(let i=0;i<n;i++){const r=rnd(5,big?26:14);SPL.push({x:rnd(0.05,0.95)*innerWidth,y:rnd(0.05,0.8)*innerHeight,r,a:rnd(0.55,0.85),drip:rnd(0,1)<0.45?rnd(20,90):0,t:0,dots:Array.from({length:6+(Math.random()*8|0)},()=>{const a=rnd(0,7),dd=r*rnd(0.6,2.4);return [Math.cos(a)*dd,Math.sin(a)*dd,r*rnd(0.06,0.3)];})});}}
+function bloodyHands(k){PA.blood=Math.min(1,(PA.blood||0)+k);if(PA.skin)PA.skin.color.copy(PA.skin0).lerp(new THREE.Color(0x4a0806),PA.blood*0.75);}
+
+// apply one contact: h=pick result (body point), dir world, kind, pw (0.3..3)
 function contact(h,dir,pw,kind,meta){const d=h.d,z=h.z,zone=z[3];const pt=zonePoint(h,new V3());meta=meta||{};
   if(!d)return;d.alert=12;d.hitCount++;if(!d.alive&&!d.fallen)d.fall();
-  const heavy=W.heavy,blade=!!W.blade&&kind!=='blunt';
-  // momentum into the two joints of the struck segment
-  const I=pw*(W.id==='fists'?24:heavy?(W.id==='mace'?40:30):blade?6:10);const t=h.t;
+  // he got a hand up in time: the blow lands on his forearm instead
+  if(d.block&&d.block.up>0.6&&!meta.unblockable&&d.alive&&d.conscious&&!d.fallen){const bj=J[d.block.side+'ForeArm'],hj=J[d.block.side+'Hand'];if(d.p[hj].distanceTo(pt)<0.2||d.p[bj].distanceTo(pt)<0.2){
+      const zi=ZONES.findIndex(q=>q[4]===d.block.side+'ForeArm');if(zi>=0&&d.piece[ZONES[zi][0]]===d.piece[ZONES[zi][1]]){h={zi,z:ZONES[zi],t:0.6,d,dir:h.dir};pw*=0.6;HUD.sub('BLOCKED');d.block=null;return contact(h,dir,pw,kind,Object.assign({},meta,{unblockable:true,blocked:true}));}}}
+  const t=h.t;const heavy=W.heavy,blade=!!W.blade&&kind!=='blunt';const weak=weakAt(h,pt);const close=camera.position.distanceTo(pt)<1.7;
+  // momentum into the struck segment
+  const I=pw*(W.id==='fists'?24:heavy?(W.id==='mace'?40:30):blade?7:10);
   const grp=zone==='head'?[J.Head,J.HeadTop_End]:[z[0],z[1]];let m=0;for(const j of grp)m+=MASS[j];const dv=I/(m+(zone==='head'?2:0));
   if(zone==='head'){d.addVel(J.Head,_v.copy(dir).multiplyScalar(dv));d.addVel(J.HeadTop_End,_v.copy(dir).multiplyScalar(dv*1.15));d.addVel(J.Neck,_v.copy(dir).multiplyScalar(dv*0.4));}
   else{d.addVel(z[0],_v.copy(dir).multiplyScalar(dv*(1.4-0.8*t)));d.addVel(z[1],_v.copy(dir).multiplyScalar(dv*(0.6+0.8*t)));}
-  d.rootV.addScaledVector(_v.set(dir.x,0,dir.z),pw*(heavy?0.9:0.35));d.stun+=Math.min(0.8,pw*(heavy?0.45:0.25)*(zone==='head'?1.6:1));
-  CAM.shake=Math.max(CAM.shake,heavy?0.75:0.45);hitstop(heavy?0.08:0.045);
-  if(blade){if(W.sever&&kind==='slash'&&pw>0.5){const root=cutRoot(zone,t,z);if(root&&d.sever(root,dir)){sndFlesh(1.3);noiseHit(0.25,3000,400,0.6,'lowpass');d.bleed+=0.03;
-        if(root==='Head'||root==='Neck'){d.die('DECAPITATED',true);}else if(root==='Spine'||root==='Spine2'){d.die('CUT IN HALF',true);}else{voice(d,'scream');d.stun+=0.6;HUD.sub('LIMB OFF');if(/Leg|Foot/.test(root))d.fall();}
+  d.rootV.addScaledVector(_v.set(dir.x,0,dir.z),pw*(heavy?0.9:0.4));d.stun+=Math.min(0.8,pw*(heavy?0.45:0.25)*(zone==='head'?1.6:1));
+  // the body reacts where it was hurt
+  if(zone==='gut'||zone==='pelvis'||weak==='LIVER')d.react.gut=Math.min(1.4,d.react.gut+pw*0.7);if(zone==='head'||zone==='neck')d.react.head=Math.min(1,d.react.head+pw*0.5);
+  if(zone==='thigh'||zone==='shin')d.react[z[4].startsWith('Left')?'kL':'kR']=Math.min(1,(d.react[z[4].startsWith('Left')?'kL':'kR'])+pw*0.5);
+  CAM.shake=Math.max(CAM.shake,(heavy?0.75:0.45)*Math.min(1.6,pw));hitstop((heavy?0.08:0.045)*Math.min(1.8,pw));
+  if(close)bloodyHands(blade?0.06:0.03);
+  if(blade){if(W.sever&&kind==='slash'&&pw>(meta.blocked?1.6:0.55)){const root=cutRoot(zone,t,z);if(root&&d.sever(root,dir)){sndFlesh(1.3);noiseHit(0.25,3000,400,0.6,'lowpass');d.bleed+=0.03;if(close)screenBlood(5,true);
+        if(root==='Head'||root==='Neck'){d.die('DECAPITATED',true);}else if(root==='Spine'||root==='Spine2'){d.die('CUT IN HALF',true);}else{voice(d,'scream');d.stun+=0.6;HUD.sub(/Hand/.test(root)?'HAND OFF':/Foot/.test(root)?'FOOT OFF':'LIMB OFF');if(/Leg|Foot/.test(root))d.fall();d.clutch=JP[root];d.clutchT=0;}
         return;}}
-    if(kind==='slash'){d.slash(z,pt,meta.sdir||dir,h.dir||dir,W.sever?0.22:0.12);sndFlesh(0.9);d.bleed+=0.01;d.hp-=zone==='neck'?60:15;
-      if(zone==='neck'&&d.alive){d.clutch='Neck';d.clutchT=0;d.bleed+=0.06;d.spurts.push(spurtAtPoint(d,d.rig.joints[J.Neck],pt,(h.dir||dir).clone().negate().add(new V3(0,0.3,0)),9,2.2));HUD.msg('THROAT CUT');voice(d,'scream');later(rnd(2.5,3.5),()=>d.die('BLED OUT'));}}
-    else{d.stab(z,pt,h.dir||dir,true);sndFlesh(1);d.bleed+=0.012;d.hp-={head:200,neck:80,chest:45,gut:30,pelvis:25}[zone]||12;d.woundJ=z[0];if(d.alive)voice(d,'scream');
-      if(zone==='head'){d.die('SKULL PIERCED');}else if(zone==='chest'&&Math.random()<0.3){HUD.sub('LUNG');}}}
+    if(kind==='slash'){const len=(W.sever?0.24:0.14)*Math.min(1.6,0.6+pw*0.5);d.slash(z,pt,meta.sdir||dir,h.dir||dir,len);sndFlesh(0.9);d.bleed+=0.012*pw;d.hp-=(zone==='neck'?55:16)*pw;}
+    else{const twist=meta.move==='TWIST';d.stab(z,pt,h.dir||dir,true);if(twist){d.spurts.push(spurtAtPoint(d,d.rig.joints[z[0]],pt,(h.dir||dir).clone().negate(),6,1.6));d.bleed+=0.02;}
+      sndFlesh(1);d.bleed+=0.012*pw;d.hp-=({head:200,neck:70,chest:40,gut:28,pelvis:22}[zone]||12)*pw;d.woundJ=z[0];if(d.alive)voice(d,'scream');
+      if(zone==='head'&&weak!=='TEMPLE'&&pw>0.6){d.die('SKULL PIERCED');}}
+    if(weak)artery(d,h,pt,weak,dir,true,close);}
   else{ // blunt
-    sndFlesh(heavy?1.3:0.9);thump(heavy?70:110,0.12,heavy?0.5:0.3);d.bruise(z,pt,h.dir||dir,heavy?0.09:0.06);d.hp-=pw*({head:22,neck:20,chest:12,gut:10,pelvis:8}[zone]||6)*(heavy?1.8:1);
+    sndFlesh(heavy?1.3:0.9);thump(heavy?70:110,0.12,heavy?0.5:0.3);d.bruise(z,pt,h.dir||dir,heavy?0.09:0.06);d.hp-=pw*({head:20,neck:18,chest:11,gut:10,pelvis:8}[zone]||6)*(heavy?1.8:1);
     if(zone==='gut'&&d.alive){d.stun+=0.3;voice(d,'moan');}
-    if(zone==='head'){if(W.id==='mace'&&pw>1.1){d.gibHead(dir);return;}if(heavy&&pw>0.8){d.stab(z,pt,h.dir||dir,false);Gore.spray(pt,dir.clone().negate().add(new V3(0,0.5,0)),25,2.5,0.7,0.01);}
-      if(pw*(heavy?2:1)>1.25||d.hp<30)d.ko(heavy?999:rnd(4,7));else voice(d,'moan');}
-    if(zone==='neck'&&pw*(heavy?2:1)>1.6)d.breakJoint('Neck',pw,pt,dir);
+    if(zone==='head'){if(W.id==='mace'&&pw>1.1){d.gibHead(dir);if(close)screenBlood(9,true);return;}
+      if(heavy&&pw>0.8||pw>1.6){d.stab(z,pt,h.dir||dir,false);Gore.spray(pt,dir.clone().negate().add(new V3(0,0.5,0)),25+pw*10,2.5,0.7,0.01);if(close)screenBlood(2);}
+      if(heavy&&pw>2.2){d.caveSkull(pt,dir);}
+      if(pw*(heavy?2:1)>1.5||d.hp<30)d.ko(heavy?999:rnd(4,7));else voice(d,'moan');}
+    if(zone==='neck'&&pw*(heavy?2:1)>2.0)d.breakJoint('Neck',pw,pt,dir);
     const side=z[4].startsWith('Left')?'Left':'Right';
-    if((zone==='forearm'||zone==='arm')&&pw*(heavy?2:1)>(d.stun>0.5?0.9:1.25))d.breakJoint(side+'Elbow',pw*(heavy?1.6:1),pt,dir);
-    if((zone==='shin'||zone==='thigh')&&pw*(heavy?2:1)>1.2)d.breakJoint(side+'Knee',pw*(heavy?1.6:1),pt,dir);
-    if(heavy&&pw>1.2)Gore.spray(pt,dir.clone().negate(),10,1.5,0.6,0.008);}
+    if((zone==='forearm'||zone==='arm')&&pw*(heavy?2:1)>(d.stun>0.5?1.0:1.35))d.breakJoint(side+'Elbow',pw*(heavy?1.6:1),pt,dir);
+    if((zone==='shin'||zone==='thigh')&&pw*(heavy?2:1)>1.45)d.breakJoint(side+'Knee',pw*(heavy?1.6:1),pt,dir);
+    if(heavy&&pw>1.2)Gore.spray(pt,dir.clone().negate(),10+pw*6,1.5,0.6,0.008);
+    if(weak)artery(d,h,pt,weak,dir,false,close);}
   if(d.hp<=0&&d.alive)d.die(blade?'STABBED TO DEATH':'BEATEN TO DEATH');}
+// hitting a weak spot
+function artery(d,h,pt,weak,dir,blade,close){const z=h.z;const bone=d.rig.joints[z[0]];const out=(h.dir||dir).clone().negate().add(new V3(0,0.25,0)).normalize();
+  HUD.msg('WEAK SPOT');HUD.sub(weak+(blade?' · ARTERY':''));hitstop(0.12);CAM.shake=Math.max(CAM.shake,0.9);
+  if(blade){const big=weak==='THROAT'||/FEMORAL/.test(weak)||weak==='HEART';
+    d.spurts.push(spurtAtPoint(d,bone,pt,out,big?14:9,big?3.4:2.2));Gore.spray(pt,out,big?70:35,big?5:3.5,0.35,0.013);for(let i=0;i<5;i++)Gore.puff(pt.clone(),out.clone().multiplyScalar(rnd(0.4,1.4)),rnd(0.1,0.25),rnd(0.6,1.2),0.55);
+    d.bleed+=big?0.07:0.035;addPool(d,z[0],big?1.1:0.6,0.1);if(close)screenBlood(big?8:4,big);voice(d,'scream');
+    if(weak==='HEART'){d.react.gut=1;later(rnd(1.2,2),()=>d.die('HEART STOPPED'));}
+    if(weak==='THROAT'){d.clutch='Neck';d.clutchT=0;later(rnd(3,4.5),()=>d.die('BLED OUT'));}
+    else if(/WRIST/.test(weak)){d.clutch=(/^L/.test(weak)?'Left':'Right')+'ForeArm';d.clutchT=0;}
+    else if(/FEMORAL/.test(weak)){d.react[/^L/.test(weak)?'kL':'kR']=1;d.clutch=(/^L/.test(weak)?'Left':'Right')+'UpLeg';d.clutchT=0;later(rnd(6,9),()=>d.die('BLED OUT'));}
+    else if(weak==='EYE'){d.die('THROUGH THE EYE');}else if(weak==='LIVER'){d.react.gut=1.4;d.bleed+=0.03;d.clutch='Spine';d.clutchT=0;}}
+  else{if(weak==='TEMPLE'){d.ko(999);Gore.spray(pt,out,20,2,0.5,0.008);d.spurts.push(spurtAtPoint(d,bone,pt,out,4,0.7));d.hp-=25;}
+    else if(weak==='THROAT'){d.stun+=0.8;d.clutch='Neck';d.clutchT=0;d.react.head=1;sfx('groanb',{vol:1,rate:1.3});later(2.6,()=>{if(d.clutch==='Neck'&&d.alive)d.clutch=null;});}
+    else if(weak==='LIVER'){d.react.gut=1.4;d.stun+=0.9;d.hp-=15;voice(d,'moan');}
+    else if(/WRIST/.test(weak)&&W.heavy)d.breakJoint((/^L/.test(weak)?'Left':'Right')+'Elbow',1.3,pt,dir);
+    else if(/FEMORAL/.test(weak)){d.react[/^L/.test(weak)?'kL':'kR']=1.2;d.stun+=0.4;}
+    else if(weak==='EYE'){d.stab(z,pt,h.dir||dir,false);d.stun+=0.6;}}}
 function cutRoot(zone,t,z){const n=z[4];switch(zone){case 'head':case 'neck':return 'Head';case 'chest':return 'Spine2';case 'gut':case 'pelvis':return 'Spine';
   case 'arm':return t<0.45?n:n.replace('Arm','ForeArm');case 'forearm':return t<0.5?n:n.replace('ForeArm','Hand');case 'thigh':return t<0.5?n:n.replace('UpLeg','Leg');case 'shin':return t<0.5?n:n.replace('Leg','Foot');}return null;}
-// tap: one strike to a spot
-let punchSide=1;
-function strike(h,pw,force){const A=arms[W.id==='fists'?(punchSide=1-punchSide):1];if(!force&&A.st&&A.st.k==='strike'&&A.st.t<A.st.wind+A.st.go)return;
-  const wind=W.heavy?0.2:0.08,go=W.heavy?0.11:0.075;A.st={k:'strike',t:0,wind,go,ret:W.heavy?0.3:0.18,h,pw:pw||W.tap,done:false};whoosh(1,W.heavy);}
+
+// ---------- tap strikes: quick taps chain into combos ----------
+let punchSide=1;const CHAIN={n:0,t:-9};
+const MOVES={
+ fists:[{n:'JAB',pw:1},{n:'CROSS',pw:1.15},{n:'HOOK',pw:1.35,arc:'side'},{n:'UPPERCUT',pw:1.5,arc:'up'},{n:'ELBOW',pw:1.55,arc:'side',near:1},{n:'HAYMAKER',pw:2.1,arc:'side',big:1}],
+ knife:[{n:'STAB',pw:1},{n:'STAB',pw:1.1},{n:'TWIST',pw:1.2},{n:'RIP',pw:1.3,rip:1},{n:'STAB',pw:1.4},{n:'GUT',pw:1.7,rip:1,big:1}],
+ pipe:[{n:'JAB',pw:1},{n:'BACKHAND',pw:1.2,arc:'side'},{n:'OVERHEAD',pw:1.45,arc:'down'},{n:'UPPER',pw:1.5,arc:'up'},{n:'SMASH',pw:1.9,arc:'down',big:1}],
+ mace:[{n:'THRUST',pw:0.9},{n:'BACKHAND',pw:1.2,arc:'side'},{n:'OVERHEAD',pw:1.5,arc:'down'},{n:'CRUSH',pw:2.0,arc:'down',big:1}],
+ katana:[{n:'THRUST',pw:1},{n:'CUT',pw:1.2,cut:1},{n:'CUT',pw:1.3,cut:1},{n:'CUT',pw:1.45,cut:1},{n:'CLEAVE',pw:1.8,cut:1,big:1}]};
+function chainMove(){const now=performance.now()/1000;if(now-CHAIN.t<0.62&&CHAIN.w===W.id)CHAIN.n++;else CHAIN.n=1;CHAIN.t=now;CHAIN.w=W.id;const L=MOVES[W.id];const mv=L[Math.min(CHAIN.n-1,L.length-1)];
+  if(CHAIN.n>=2)HUD.chain(CHAIN.n,mv.n);if(CHAIN.n===4||CHAIN.n===L.length||(CHAIN.n>L.length&&CHAIN.n%3===0)){TS=0.35;rlater(0.4,()=>{if(!SEQ.on)TS=slowmo?0.35:1;});}return mv;}
+function strike(h,pw,force,mv){const fist=W.id==='fists';const A=arms[fist?(punchSide=1-punchSide):1];if(!force&&A.st&&A.st.k==='strike'&&A.st.t<A.st.wind+A.st.go*0.6)return;
+  mv=mv||{n:'HIT',pw:1};const quick=CHAIN.n>1?0.65:1;
+  if(mv.cut&&W.blade&&h.d){autoSlash(h,(pw||W.swing)*mv.pw,mv);return;}
+  const wind=(W.heavy?0.2:0.08)*quick*(mv.big?1.5:1),go=(W.heavy?0.11:0.075)*(mv.big?1.2:1);
+  // a hand coming round from the side, from below or from above
+  const arc=mv.arc==='side'?new V3(0.32*A.side,0.02,0.12):mv.arc==='up'?new V3(0.05*A.side,-0.3,0.05):mv.arc==='down'?new V3(0.08*A.side,0.38,0.1):new V3(0,0,0);
+  A.st={k:'strike',t:0,wind,go,ret:W.heavy?0.3:0.16,h,pw:(pw||W.tap)*mv.pw,mv,arc,done:false};whoosh(mv.big?2:1,W.heavy||mv.big);
+  // he sees it coming and may get a hand up
+  const d=h.d;if(d&&d.alive&&d.conscious&&!d.fallen&&!SEQ.on&&d.stun<0.4&&Math.random()<Math.min(0.45,0.12+d.hitCount*0.04)){const pt=zonePoint(h,new V3());const F=bodyFrame(d);d.block={pt,side:pt.clone().sub(d.p[J.Spine2]).dot(F.lat)>0?'Left':'Right',t:0,up:0};}}
+function moveDir(h,mv,A){const dir=h.dir.clone();const right=new V3(1,0,0).applyQuaternion(camera.quaternion),up=new V3(0,1,0);
+  if(mv.arc==='side')dir.addScaledVector(right,-0.9*A.side);if(mv.arc==='up')dir.addScaledVector(up,1.0);if(mv.arc==='down')dir.addScaledVector(up,-0.9);return dir.normalize();}
+function autoSlash(h,pw,mv){const d=h.d;const a=d.p[h.z[0]],b=d.p[h.z[1]];const ax=_v.subVectors(b,a).normalize();const sd=new V3().crossVectors(ax,h.dir).normalize();if(Math.random()<0.5)sd.negate();
+  const dir=sd.clone().multiplyScalar(0.8).add(h.dir.clone().multiplyScalar(0.45)).normalize();const p0=zonePoint(h,new V3()).addScaledVector(sd,-0.28),p1=zonePoint(h,new V3()).addScaledVector(sd,0.28);
+  const s1=p0.project(camera),s2=p1.project(camera);const X=v=>(v.x+1)/2*innerWidth,Y=v=>(1-v.y)/2*innerHeight;trails.push({x:X(s2),y:Y(s2),px:X(s1),py:Y(s1),t:performance.now(),big:1});
+  swingTo(null,X(s1),Y(s1));rlater(0.04,()=>swingTo(null,X(s2),Y(s2)));whoosh(2,W.heavy);rlater(0.05,()=>contact(h,dir,pw,W.blade?'slash':'blunt',{sdir:sd,move:mv&&mv.n}));}
 // swing/slash path from a swipe: called per pointer segment
 function swingTo(p,x,y){const A=arms[1];const nd=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(nd,camera);
   const depth=(D?camera.position.distanceTo(_v.set(CAM.ctr.x,1,CAM.ctr.z)):1.3)-(W.len*0.55)-0.15;A.follow=toCam(ray.ray.origin.clone().addScaledVector(ray.ray.direction,Math.max(0.35,depth)));A.followT=0.25;}
@@ -4783,8 +4897,12 @@ function updArms(dt){CAM.lunge=Math.max(0,CAM.lunge-dt*3);
   for(let i=0;i<2;i++){const A=arms[i];let T=(W.id==='fists'||i===0)&&(D&&D.alive&&!D.fallen)?GUARD[i].clone():REST[i].clone();A.curl+=((W.id==='fists'||i===1?1:0.3)-A.curl)*Math.min(1,dt*10);A.pitch=0.5;A.palm=W.id==='fists'||i===0?_v4.set(-0.35*A.side,-1,0).normalize().clone():new V3(-A.side,0,0);
     if(i===1&&W.id!=='fists'){T.set(0.15,-0.25,-0.45);A.pitch=W.id==='knife'?1.25:0.95;}
     if(A.st){const S=A.st;S.t+=dt;const tg=S.h.d?toCam(zonePoint(S.h,new V3()).addScaledVector(S.h.dir,0.04)):S.at;
-      const back=T.clone().add(new V3(0,0.04,0.12));if(S.t<S.wind){T.lerp(back,S.t/S.wind);}else if(S.t<S.wind+S.go){const k=(S.t-S.wind)/S.go;CAM.lunge=Math.max(CAM.lunge,k);T=back.lerp(tg,k*k);if(W.id!=='fists')A.pitch=W.blade?0.5+k*1.0:0.2+k*1.3;}
-      else{if(!S.done){S.done=true;if(S.h.d){contact(S.h,S.h.dir.clone().add(new V3(0,W.heavy?-0.2:0,0)).normalize(),S.pw,W.blade?'stab':'blunt');}}const k=(S.t-S.wind-S.go)/S.ret;T=tg.lerp(T,Math.min(1,k));if(W.id!=='fists')A.pitch=(W.blade?1.5:1.5)-Math.min(1,k);if(k>=1)A.st=null;}}
+      const back=T.clone().add(new V3(0,0.04,0.12)).add(S.arc);if(S.t<S.wind){T.lerp(back,S.t/S.wind);}
+      else if(S.t<S.wind+S.go){const k=(S.t-S.wind)/S.go;CAM.lunge=Math.max(CAM.lunge,k*(S.mv.big?1.3:1));const mid=back.clone().lerp(tg,0.5).addScaledVector(S.arc,0.8);T=back.clone().lerp(mid,k).lerp(mid.clone().lerp(tg,k),k);if(W.id!=='fists')A.pitch=W.blade?0.5+k*1.0:0.2+k*1.3;if(S.arc.y<-0.1)A.palm=new V3(-A.side*0.3,0,1).normalize();}
+      else{if(!S.done){S.done=true;if(S.h.d){const dir=moveDir(S.h,S.mv,A);if(W.heavy&&!S.mv.arc)dir.y-=0.2;
+          if(S.mv.rip){contact(S.h,dir,S.pw,'stab',{move:S.mv.n});rlater(0.06,()=>{if(S.h.d.alive||true)autoSlash(S.h,S.pw*0.8,{n:'RIP'});});}
+          else contact(S.h,dir.normalize(),S.pw,W.blade?'stab':'blunt',{move:S.mv.n});}}
+        const k=(S.t-S.wind-S.go)/S.ret;T=tg.lerp(T,Math.min(1,k));if(W.id!=='fists')A.pitch=1.5-Math.min(1,k);if(k>=1)A.st=null;}}
     if(i===1&&A.followT>0){A.followT-=dt;const k=Math.min(1,A.followT/0.08);T.lerp(A.follow,k);A.pitch=W.blade?1.2:1.0;if(W.id!=='fists')CAM.lunge=Math.max(CAM.lunge,0.5*k);}
     if(i===0&&A.grab){const G=A.grab;T=toCam(G.at);A.curl=1;A.palm=new V3(0,0,-1);}
     A.pos.lerp(T,A.init?Math.min(1,dt*24):1);A.init=true;}
@@ -4794,26 +4912,27 @@ function updArms(dt){CAM.lunge=Math.max(0,CAM.lunge-dt*3);
   for(let i=0;i<2;i++){SH[i].copy(PA.sh[i]).add(PA.off);solveArm(arms[i],SH[i],arms[i].pos);}poseArms();placeWeapon();}
 
 // ---------- input: tap / swipe / hold, multi-touch ----------
-const PTR=new Map();const ov=$('ov'),og=ov.getContext('2d');const trails=[];
+const PTR=new Map();const ov=$('ov'),og=ov.getContext('2d');const trails=[];const SW={n:0,t:-9};
 function onDown(e){if(!started||e.target.closest&&e.target.closest('.b'))return;audio();e.preventDefault();
-  const h=pickBody(e.clientX,e.clientY);PTR.set(e.pointerId,{x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t0:performance.now(),mode:null,h,path:[[e.clientX,e.clientY,performance.now()]],hits:new Set(),lastX:e.clientX,lastY:e.clientY});
-  if(COMBO.on){COMBO.tap(e.clientX,e.clientY);PTR.get(e.pointerId).mode='combo';}}
-function onMove(e){const p=PTR.get(e.pointerId);if(!p)return;const now=performance.now();const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.path.push([p.x,p.y,now]);if(p.path.length>40)p.path.shift();
+  const h=pickBody(e.clientX,e.clientY);PTR.set(e.pointerId,{x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t0:performance.now(),mode:null,h,path:[[e.clientX,e.clientY,performance.now()]],hits:new Set(),crossed:[]});}
+function onMove(e){const p=PTR.get(e.pointerId);if(!p)return;const now=performance.now();const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.path.push([p.x,p.y,now]);if(p.path.length>400)p.path.shift();
   const moved=Math.hypot(p.x-p.x0,p.y-p.y0);const el=now-p.t0;
-  if(p.mode==='combo'){COMBO.swipe(p);return;}
-  if(!p.mode&&moved>14){p.mode=el<240?'swipe':(p.h?'swipe':'orbit');if(p.mode==='swipe'){p.sw={t:0};}}
+  if(!p.mode&&moved>14){p.mode=el<240?'swipe':(p.h?'swipe':'orbit');if(p.mode==='swipe'){const t=now/1000;if(t-SW.t<0.7)SW.n++;else SW.n=1;SW.t=t;}}
   if(p.mode==='orbit'){CAM.orb-=dx*0.006;return;}
   if(p.mode==='grab'){grabMove(p);return;}
-  if(p.mode==='swipe'){trails.push({x:p.x,y:p.y,t:now,px:p.x-dx,py:p.y-dy});const seg=Math.hypot(dx,dy);const dtm=Math.max(4,now-(p.lt||p.t0));p.lt=now;const spd=seg/dtm*400/Math.min(innerWidth,innerHeight);
-    if(W.id!=='fists'||true)swingTo(p,p.x,p.y);
-    if(spd>0.7){const steps=Math.max(1,Math.ceil(seg/7));for(let s=1;s<=steps;s++){const x=p.x-dx+dx*s/steps,y=p.y-dy+dy*s/steps;const h=pickBody(x,y);if(!h)continue;
-        const key=W.blade&&W.sever?h.zi:'any';if(p.hits.has(key))continue;if(!W.blade&&p.hits.size)continue;p.hits.add(key);
+  if(p.mode==='swipe'&&!SEQ.on){trails.push({x:p.x,y:p.y,t:now,px:p.x-dx,py:p.y-dy});const seg=Math.hypot(dx,dy);const dtm=Math.max(4,now-(p.lt||p.t0));p.lt=now;const spd=seg/dtm*400/Math.min(innerWidth,innerHeight);p.vmax=Math.max(p.vmax||0,spd);
+    swingTo(p,p.x,p.y);
+    if(spd>0.55){const steps=Math.max(1,Math.ceil(seg/7));for(let s=1;s<=steps;s++){const x=p.x-dx+dx*s/steps,y=p.y-dy+dy*s/steps;const h=pickBody(x,y);if(!h)continue;
+        const key=W.blade?h.zi:'z'+h.z[3];if(p.hits.has(key))continue;if(!W.blade&&p.hits.size>=2)continue;p.hits.add(key);p.crossed.push(h);
         const sd=new V3().copy(camera.up).applyQuaternion(camera.quaternion).multiplyScalar(-dy).add(new V3(1,0,0).applyQuaternion(camera.quaternion).multiplyScalar(dx)).normalize();
-        const dir=sd.clone().multiplyScalar(0.8).add(h.dir.clone().multiplyScalar(0.45)).normalize();const pw=clamp(spd/2.2,0.4,1.7)*W.swing;
-        if(!p.whoosh){p.whoosh=1;whoosh(spd,W.heavy);}contact(h,dir,pw,W.blade?'slash':'blunt',{sdir:sd});}}}}
+        const dir=sd.clone().multiplyScalar(0.85).add(h.dir.clone().multiplyScalar(0.4)).normalize();
+        // speed is power, and swipes chained back and forth hit harder
+        let pw=clamp(Math.pow(spd/1.4,1.25),0.5,2.8)*W.swing*(1+Math.min(0.6,(SW.n-1)*0.15))*(p.hits.size>1&&!W.blade?0.6:1);
+        if(!p.whoosh){p.whoosh=1;whoosh(spd,W.heavy);}if(SW.n>=2&&p.hits.size===1)HUD.chain(SW.n,W.blade?'SLASH':'SWING');contact(h,dir,pw,W.blade?'slash':'blunt',{sdir:sd});}}}}
 function onUp(e){const p=PTR.get(e.pointerId);if(!p)return;PTR.delete(e.pointerId);const el=performance.now()-p.t0;
   if(p.mode==='grab'){grabRelease(p);return;}
-  if(!p.mode&&el<300&&p.h){const h=pickBody(p.x,p.y)||p.h;strike(h);}}
+  if(p.mode==='swipe'){const g=gesture(p);if(g)SEQ.run(g,p);return;}
+  if(!p.mode&&el<300&&p.h&&!SEQ.on){const h=pickBody(p.x,p.y)||p.h;strike(h,null,false,chainMove());}}
 function holdCheck(){const now=performance.now();for(const [id,p] of PTR){if(p.mode||!p.h)continue;if(now-p.t0>230&&Math.hypot(p.x-p.x0,p.y-p.y0)<14){p.mode='grab';grabStart(p);}}}
 function grabStart(p){const A=arms[0];if(A.grab||!D)return;const h=pickBody(p.x,p.y)||p.h;if(!h)return;const d=h.d;const j=h.t<0.5?h.z[0]:h.z[1];
   const dep=camera.position.distanceTo(d.p[j]);const G={d,j,at:d.p[j].clone(),dep:Math.min(dep,0.95),vel:new V3(),last:d.p[j].clone()};A.grab=G;p.grab=G;d.grab.push(G);d.alert=12;d.hitCount++;sfx('flesh',{vol:0.25,rate:1.4});
@@ -4831,51 +4950,75 @@ function updGrabs(dt){const A=arms[0];if(A.grab){const G=A.grab;const d=G.d;
     if(!d.fallen&&G.at.distanceTo(d.p[J.Hips])>1.3&&/Head|Neck|Spine/.test(n))d.fall();}}
 addEventListener('pointerdown',onDown,{passive:false});addEventListener('pointermove',onMove,{passive:false});addEventListener('pointerup',onUp);addEventListener('pointercancel',onUp);
 
-// ---------- combo QTE ----------
-const COMBO={on:false,marks:[],i:0,n:0,t:0,score:0,cine:0,
-  start(){if(!D||!D.alive||this.on)return;this.on=true;this.n=3+((Math.random()*3)|0);this.i=0;this.score=0;this.res=[];D.atk=null;
-    const pool={fists:['head','gut','forearm','head','shin','chest','neck'],knife:['gut','chest','forearm','thigh','chest','gut','neck'],pipe:['forearm','shin','gut','head','thigh','chest'],mace:['shin','gut','forearm','chest','thigh','head'],katana:['forearm','arm','shin','thigh','arm','forearm']}[W.id];
-    this.plan=[];const sh=pool.slice().sort(()=>Math.random()-0.5);for(let k=0;k<this.n;k++)this.plan.push(sh[k%sh.length]);
-    $('vig').style.opacity=1;HUD.msg('COMBO');HUD.sub(this.n+' SPOTS · TAP THEM');this.next();},
-  next(){if(this.i>=this.n){this.finish();return;}const z=this.plan[this.i];const cands=ZONES.map((q,zi)=>[q,zi]).filter(([q])=>q[3]===z&&D.piece[q[0]]===D.piece[q[1]]);
-    if(!cands.length){this.i++;this.next();return;}const [q,zi]=cands[(Math.random()*cands.length)|0];this.mark={zi,z:q,t:0,win:1.15,tt:rnd(0.3,0.7),d:D,swipe:!!W.blade&&q[3]!=='gut'&&q[3]!=='chest'};},
-  pos(m){const p=zonePoint({z:m.z,t:m.tt,d:m.d},new V3());p.project(camera);return [(p.x+1)/2*innerWidth,(1-p.y)/2*innerHeight];},
-  tap(x,y){const m=this.mark;if(!m)return;const [mx,my]=this.pos(m);if(Math.hypot(x-mx,y-my)<62){this.hitMark(m);}},
-  swipe(p){const m=this.mark;if(!m)return;const [mx,my]=this.pos(m);if(Math.hypot(p.x-mx,p.y-my)<62)this.hitMark(m);},
-  hitMark(m){this.mark=null;const q=1-m.t/m.win;this.score+=q>0.6?3:q>0.3?2:1;this.res.push(q>0.6?'PERFECT':q>0.3?'GOOD':'LATE');HUD.sub(this.res[this.res.length-1]+' '+(this.i+1)+'/'+this.n);
-    const h={zi:m.zi,z:m.z,t:m.tt,d:m.d,dir:new V3()};h.dir.subVectors(zonePoint(h,new V3()),camera.position).normalize();
-    const isLast=this.i===this.n-1;this.auto(h,m.swipe);this.i++;rlater(W.heavy?0.55:0.4,()=>this.on&&this.next());},
-  auto(h,sw){if(sw||W.id==='katana'){// a slash across the bone
-      const a=h.d.p[h.z[0]],b=h.d.p[h.z[1]];const ax=_v.subVectors(b,a).normalize();const sd=new V3().crossVectors(ax,h.dir).normalize();const dir=sd.clone().multiplyScalar(0.8).add(h.dir.clone().multiplyScalar(0.45)).normalize();
-      const p=zonePoint(h,new V3()).addScaledVector(sd,-0.25);const p2=zonePoint(h,new V3()).addScaledVector(sd,0.25);const s1=p.project(camera),s2=p2.project(camera);
-      const X=v=>(v.x+1)/2*innerWidth,Y=v=>(1-v.y)/2*innerHeight;trails.push({x:X(s2),y:Y(s2),px:X(s1),py:Y(s1),t:performance.now(),big:1});
-      swingTo(null,X(s2),Y(s2));whoosh(2,W.heavy);later(0.03,()=>contact(h,dir,1.3*W.swing,W.blade?'slash':'blunt',{sdir:sd}));}
-    else strike(h,W.tap*1.25,true);},
-  fail(){window.__failWhy=(this.mark?'timeout':'?');this.on=false;this.mark=null;$('vig').style.opacity=0;HUD.msg('COMBO BROKEN');if(D&&D.alive&&D.conscious&&!D.fallen){D.atk={t:0.25};}},
-  finish(){this.mark=null;const d=D;const grade=this.score>=this.n*3?'FLAWLESS':this.score>=this.n*2?'BRUTAL':'SLOPPY';
-    rlater(0.35,()=>{this.cine=1;TS=0.2;HUD.msg('FINISHER');const F=FIN[W.id];F(d);rlater(1.2,()=>{HUD.msg(grade);HUD.sub('COMBO x'+this.n+' · '+this.res.join(' · '));});
-      rlater(2.6,()=>{this.on=false;this.cine=0;$('vig').style.opacity=0;TS=slowmo?0.35:1;});});},
-  update(dt,rdt){if(!this.on)return;TS=this.cine?TS:0.28;if(this.mark){this.mark.t+=rdt;if(this.mark.t>this.mark.win){this.fail();return;}if(D!==this.mark.d||!D.alive){if(!this.cine){this.on=false;$('vig').style.opacity=0;TS=1;}}}},
-  draw(g){if(!this.mark)return;const m=this.mark;const [x,y]=this.pos(m);const k=m.t/m.win;g.save();
-    g.strokeStyle='rgba(255,90,60,'+(0.9-k*0.4)+')';g.lineWidth=3;g.beginPath();g.arc(x,y,24+40*(1-k),0,7);g.stroke();
-    g.fillStyle='rgba(255,70,40,.35)';g.beginPath();g.arc(x,y,22,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,22,0,7);g.stroke();
-    g.fillStyle='#fff';g.font='700 15px ui-monospace,Menlo,monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(String(this.i+1),x,y);
-    g.font='600 10px ui-monospace,Menlo,monospace';g.fillText(ZNAME[m.z[3]],x,y+36);g.restore();}};
+// ---------- gesture combos: draw a shape through him, then it plays out ----------
+function bodyCrossings(pts){const out=[],seen=new Set();for(const q of pts){const h=pickBody(q[0],q[1]);if(!h)continue;const k=h.zi;if(seen.has(k))continue;seen.add(k);h.sx=q[0];h.sy=q[1];out.push(h);}return out;}
+function gesture(p){const P=p.path;if(P.length<6||!D)return null;
+  const pts=[[P[0][0],P[0][1]]];let L=0;for(let i=1;i<P.length;i++){const a=pts[pts.length-1];const l=Math.hypot(P[i][0]-a[0],P[i][1]-a[1]);if(l>=14){pts.push([P[i][0],P[i][1]]);L+=l;}}
+  const md=Math.min(innerWidth,innerHeight);if(L<md*0.38||pts.length<4)return null;
+  const hd=[];for(let i=1;i<pts.length;i++)hd.push(Math.atan2(pts[i][1]-pts[i-1][1],pts[i][0]-pts[i-1][0]));
+  let turn=0,sharp=0,last=-9;for(let i=1;i<hd.length;i++){let a=hd[i]-hd[i-1];a=Math.atan2(Math.sin(a),Math.cos(a));turn+=a;}
+  for(let i=2;i<hd.length;i++){let a=hd[i]-hd[i-2];a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));if(a>1.9&&i-last>2){sharp++;last=i;}}
+  const dur=Math.max(0.05,(P[P.length-1][2]-P[0][2])/1000);const spd=L/md/dur;
+  const hs=bodyCrossings(pts);if(!hs.length)return null;
+  const dx=pts[pts.length-1][0]-pts[0][0],dy=pts[pts.length-1][1]-pts[0][1];
+  if(Math.abs(turn)>4.4&&sharp<3)return {type:'WHIRLWIND',spd,pts,hs,turn};
+  if(sharp>=2)return {type:'FLURRY',spd,pts,hs,n:sharp+1};
+  if(L>md*0.45&&Math.abs(dy)>Math.abs(dx)*1.5&&Math.hypot(dx,dy)>L*0.75&&spd>1.2)return {type:dy>0?'CLEAVE':'LAUNCHER',spd,pts,hs};
+  return null;}
+const SEQ={on:false,cine:0,
+  run(g,p){if(this.on||!D)return;const d=D;this.on=true;this.cine=1;TS=0.3;$('vig').style.opacity=1;CHAIN.n=0;
+    const pw0=clamp(g.spd/2.2,0.8,2.0);const hs=g.hs.slice();const right=new V3(1,0,0).applyQuaternion(camera.quaternion),up=new V3(0,1,0);
+    const z=n=>pickZone(d,n);let steps=[];const add=(t,fn)=>steps.push([t,fn]);
+    const hit=(h,dir,pw,kind,mv)=>{if(!h)return;if(W.id==='fists'||(!W.blade&&!W.heavy)){strike(h,pw,true,mv||{n:'HIT',pw:1,arc:mv&&mv.arc});return;}
+      // weapon: sweep the blade/head across the spot on screen
+      const c=zonePoint(h,new V3());const sd=dir.clone();const a=c.clone().addScaledVector(sd,-0.3),b=c.clone().addScaledVector(sd,0.3);const s1=a.project(camera),s2=b.project(camera);
+      const X=v=>(v.x+1)/2*innerWidth,Y=v=>(1-v.y)/2*innerHeight;trails.push({x:X(s2),y:Y(s2),px:X(s1),py:Y(s1),t:performance.now(),big:1});swingTo(null,X(s1),Y(s1));rlater(0.03,()=>swingTo(null,X(s2),Y(s2)));whoosh(2,W.heavy);
+      rlater(0.04,()=>{if(h.d.piece[h.z[0]]!==h.d.piece[h.z[1]])return;contact(h,dir.clone().multiplyScalar(0.85).add(h.dir.clone().multiplyScalar(0.4)).normalize(),pw,kind||(W.blade?'slash':'blunt'),{sdir:sd,unblockable:true});});};
+    const sdirOf=(i)=>{const q=g.pts,k=clamp(i,1,q.length-1);const ddx=q[k][0]-q[k-1][0],ddy=q[k][1]-q[k-1][1];return right.clone().multiplyScalar(ddx).addScaledVector(up,-ddy).normalize();};
+    const nearestIdx=h=>{let bi=1,bd=1e9;g.pts.forEach((q,i)=>{const dd=Math.hypot(q[0]-h.sx,q[1]-h.sy);if(dd<bd){bd=dd;bi=i;}});return bi;};
+    let title=g.type,sub='';
+    if(g.type==='FLURRY'){const n=clamp(g.n+1,3,7);const L=hs.slice(0,n);const pool=['head','chest','gut','forearm','thigh','neck'];while(L.length<n){const q=z(pool[(Math.random()*pool.length)|0]);if(q){q.sx=null;L.push(q);}}
+      L.forEach((h,k)=>{const sd=h.sx!=null?sdirOf(nearestIdx(h)):right.clone().multiplyScalar(k%2?1:-1);const last=k===L.length-1;
+        add(k*0.16,()=>hit(h,sd,pw0*(1+k*0.12)*(last?1.7:1),null,{n:k%2?'HOOK':'CROSS',pw:1,arc:'side',big:last}));});sub='x'+n+' HITS';}
+    else if(g.type==='WHIRLWIND'){const L=[hs[0]||z('chest'),z('gut'),z('chest')];const sgn=Math.sign(g.turn)||1;
+      L.forEach((h,k)=>add(k*0.2,()=>hit(h,right.clone().multiplyScalar(sgn*(k%2?-1:1)).addScaledVector(up,k===1?0.3:-0.1).normalize(),pw0*(1+k*0.2),null,{n:'SPIN',pw:1,arc:'side'})));
+      add(0.75,()=>FIN[W.id](d,pw0,Math.abs(g.turn)>9));title='WHIRLWIND';sub=Math.abs(g.turn)>9?'DOUBLE SPIN':'';}
+    else if(g.type==='CLEAVE'){const L=hs.slice().sort((a,b)=>a.sy-b.sy);const top=L[0];add(0,()=>hit(top,up.clone().negate(),pw0*1.6,null,{n:'OVERHEAD',pw:1,arc:'down',big:1}));
+      if(W.blade){L.slice(1,3).forEach((h,k)=>add(0.15+k*0.12,()=>hit(h,up.clone().negate().addScaledVector(right,0.2),pw0*1.4)));}
+      else add(0.25,()=>{if(d.alive&&!d.fallen){d.react.kL=d.react.kR=1.3;d.stun+=0.9;HUD.sub('TO HIS KNEES');}});}
+    else if(g.type==='LAUNCHER'){const L=hs.slice().sort((a,b)=>b.sy-a.sy);const h=W.blade?L[0]:(z('head')||L[0]);
+      add(0,()=>hit(h,up.clone().addScaledVector(h.dir,0.4).normalize(),pw0*1.8,null,{n:'UPPERCUT',pw:1,arc:'up',big:1}));
+      if(!W.blade)add(0.1,()=>{const k=clamp(g.spd/2,1,2.2);for(let i=0;i<d.p.length;i++)if(d.piece[i]===d.main)d.addVel(i,_v.set(0,2.6*k,0).addScaledVector(h.dir,1.2*k));d.fall();HUD.sub('AIRBORNE');});
+      else L.slice(1,3).forEach((q,k)=>add(0.15+k*0.12,()=>hit(q,up.clone(),pw0*1.4)));}
+    HUD.msg(title);if(sub)HUD.sub(sub);CAM.shake=0.4;
+    let end=0;for(const [t,fn] of steps){rlater(0.05+t,fn);end=Math.max(end,t);}
+    rlater(end+0.9,()=>{this.on=false;this.cine=0;$('vig').style.opacity=0;TS=slowmo?0.35:1;});},
+  update(dt,rdt){if(this.on&&hitStop<=0)TS=0.3;},draw(g){}};
+const COMBO=SEQ;
 const FIN={
-  fists(d){const h=pickZone(d,'head');if(!h)return;d.breakJoint('Neck',1.5,d.p[J.Neck].clone(),new V3(1,0,0));const side=new V3(1,0,0).applyQuaternion(camera.quaternion);d.impulse(J.Head,side.clone().multiplyScalar(18));d.impulse(J.HeadTop_End,side.clone().multiplyScalar(10));strike(h,1.6,true);HUD.sub('NECK SNAP');},
-  knife(d){const h=pickZone(d,'neck');if(!h)return;COMBO.auto(h,true);rlater(0.45,()=>{const c=pickZone(d,'chest');if(c)strike(c,1.4,true);});rlater(0.8,()=>{const c=pickZone(d,'gut');if(c)strike(c,1.4,true);});HUD.sub('OPENED UP');},
-  pipe(d){const h=pickZone(d,'head');if(!h)return;strike(h,2.2,true);rlater(0.6,()=>{if(!d.alive)return;d.die('SKULL CAVED');});HUD.sub('SKULL CAVED');},
-  mace(d){const h=pickZone(d,'head');if(!h)return;strike(h,2.4,true);HUD.sub('HEAD POPPED');},
-  katana(d){const g=pickZone(d,'gut');if(g)COMBO.auto(g,true);rlater(0.5,()=>{const n=pickZone(d,'neck');if(n)COMBO.auto(n,true);});HUD.sub('HALVED');}};
+  fists(d,pw,dbl){const h=pickZone(d,'head');if(!h)return;strike(h,2.2*pw,true,{n:'BACKFIST',pw:1,arc:'side',big:1});rlater(0.12,()=>{if(d.alive&&(dbl||d.hp<45))d.breakJoint('Neck',1.5,d.p[J.Neck].clone(),new V3(1,0,0).applyQuaternion(camera.quaternion));});HUD.sub(dbl?'NECK SNAP':'SPINNING BACKFIST');},
+  knife(d,pw){const c=pickZone(d,'chest'),g=pickZone(d,'gut'),n=pickZone(d,'neck');[c,g,c].forEach((h,k)=>rlater(k*0.12,()=>h&&strike(h,1.3,true,{n:'STAB',pw:1})));rlater(0.45,()=>{if(n)autoSlash(n,1.6,{n:'THROAT'});});HUD.sub('OPENED UP');},
+  pipe(d,pw){const h=pickZone(d,'head');if(!h)return;strike(h,2.6*pw,true,{n:'SMASH',pw:1,arc:'down',big:1});HUD.sub('SKULL CAVED');},
+  mace(d,pw){const h=pickZone(d,'head');if(!h)return;strike(h,2.6*pw,true,{n:'CRUSH',pw:1,arc:'side',big:1});HUD.sub('HEAD POPPED');},
+  katana(d,pw,dbl){const n=pickZone(d,'neck');if(n)autoSlash(n,2.6,{n:'DECAP'});if(dbl)rlater(0.25,()=>{const g=pickZone(d,'gut');if(g)autoSlash(g,2.6,{n:'HALVE'});});HUD.sub(dbl?'HALVED AND HEADLESS':'HEAD OFF');}};
 function pickZone(d,zone){const zi=ZONES.findIndex(q=>q[3]===zone&&d.piece[q[0]]===d.piece[q[1]]);if(zi<0)return null;const h={zi,z:ZONES[zi],t:0.5,d,dir:new V3()};h.dir.subVectors(zonePoint(h,new V3()),camera.position).normalize();return h;}
+let spotsOn=false,spotsT=4;
+function drawSpots(g,rdt){spotsT-=rdt;if(!D||!(spotsOn||spotsT>0))return;const d=D;const F=bodyFrame(d);const a=spotsOn?1:Math.min(1,spotsT);const pulse=0.6+0.4*Math.sin(performance.now()/180);
+  g.save();g.font='600 9px ui-monospace,Menlo,monospace';g.textAlign='center';
+  for(const w of WEAK){const p=w.pos(d,F);if(!p)continue;if(w.side&&d.piece[J[w.side+'Hand']]!==d.piece[J[w.side+'Arm']]&&/WRIST/.test(w.n))continue;const s=p.clone().project(camera);if(s.z>1)continue;const x=(s.x+1)/2*innerWidth,y=(1-s.y)/2*innerHeight;
+    g.strokeStyle='rgba(255,60,40,'+(0.75*a*pulse)+')';g.lineWidth=2;g.beginPath();g.arc(x,y,7+3*pulse,0,7);g.stroke();g.fillStyle='rgba(255,40,30,'+(0.35*a)+')';g.beginPath();g.arc(x,y,4,0,7);g.fill();
+    if(a>0.3){g.fillStyle='rgba(255,210,200,'+(0.7*a)+')';g.fillText(w.n,x,y-13);}}g.restore();}
+function drawBlood(g,rdt){for(let i=SPL.length-1;i>=0;i--){const s=SPL[i];s.t+=rdt;const a=s.a*Math.max(0,1-s.t/3.5);if(a<=0){SPL.splice(i,1);continue;}
+  g.fillStyle='rgba(80,0,0,'+a+')';g.beginPath();g.ellipse(s.x,s.y,s.r,s.r*0.8,s.r,0,7);g.fill();for(const q of s.dots){g.beginPath();g.arc(s.x+q[0],s.y+q[1],q[2],0,7);g.fill();}if(s.drip){const L=Math.min(s.drip,s.t*40);g.fillRect(s.x-s.r*0.18,s.y,s.r*0.36,L);g.beginPath();g.arc(s.x,s.y+L,s.r*0.22,0,7);g.fill();}
+  g.fillStyle='rgba(150,10,10,'+a*0.5+')';g.beginPath();g.arc(s.x-s.r*0.3,s.y-s.r*0.3,s.r*0.4,0,7);g.fill();}}
 
 // ---------- HUD ----------
 let msgT=0,subT=0;
-const HUD={msg(s){$('msg').textContent=s;$('msg').style.opacity=1;msgT=1.6;},sub(s){$('sub').textContent=s;$('sub').style.opacity=1;subT=1.8;},
+const HUD={chain(n,name){$('sub').textContent='x'+n+'  '+name;$('sub').style.opacity=1;$('sub').style.transform='scale(1.35)';setTimeout(()=>$('sub').style.transform='scale(1)',90);subT=0.9;},msg(s){$('msg').textContent=s;$('msg').style.opacity=1;msgT=1.6;},sub(s){$('sub').textContent=s;$('sub').style.opacity=1;subT=1.8;},
   bar(){const b=$('bar');b.innerHTML='';for(const w of WEAPONS){const e=document.createElement('div');e.className='b'+(w===W?' on':'');e.innerHTML='<i>'+w.icon+'</i>'+w.name;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();audio();setWeapon(w);});b.appendChild(e);}},
   stat(){if(!D)return;const d=D;const br=Object.keys(d.broken).map(k=>k.replace('Left','L ').replace('Right','R ').toUpperCase());const cut=d.cuts.map(c=>JN[c.R].replace('Left','L ').replace('Right','R ').replace('ForeArm','FOREARM').replace('UpLeg','LEG').replace('Leg','SHIN').toUpperCase());
     $('stat').textContent=(d.alive?(d.conscious?(d.fallen?'DOWN':'STANDING'):'UNCONSCIOUS'):'DEAD')+' · BLOOD '+Math.max(0,Math.round(d.blood*100))+'%'+(br.length?' · BROKEN: '+br.join(', '):'')+(cut.length?' · CUT: '+cut.join(', '):'');
-    $('bCombo').classList.toggle('off',!d.alive||COMBO.on);}};
+}};
 function playerHit(){CAM.shake=1;$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,120);thump(90,0.2,0.6);sfx('flesh',{vol:0.6});HUD.sub('HE HIT YOU');}
 const LATER=[],RLATER=[];function later(sec,fn){LATER.push({t:sec,fn});}function rlater(sec,fn){RLATER.push({t:sec,fn});}
 function runLater(dt,rdt){for(const [A,d] of [[LATER,dt],[RLATER,rdt]])for(let i=A.length-1;i>=0;i--){const L=A[i];L.t-=d;if(L.t<=0){A.splice(i,1);L.fn();}}}
@@ -4883,19 +5026,19 @@ function runLater(dt,rdt){for(const [A,d] of [[LATER,dt],[RLATER,rdt]])for(let i
 function spawn(){if(D&&!D.alive){if(dummies.length>=2){const old=dummies.shift();old.dispose();}}else if(D){D.dispose();dummies.splice(dummies.indexOf(D),1);}
   const a=CAM.orb;const x=clamp(CAM.ctr.x+(D&&!D.alive?-Math.cos(a)*1.0:0),-2.5,2.5),z=clamp(CAM.ctr.z+(D&&!D.alive?Math.sin(a)*1.0:0),-2.5,2.5);
   D=new Dummy(x,z,0);D.yaw=Math.atan2(camera.position.x-x,camera.position.z-z);D.targets(0,true);for(let i=0;i<D.p.length;i++){D.p[i].copy(D.T[i]);D.o[i].copy(D.T[i]);}for(const F of D.feet)F.pos.copy(D.T[F.f]);
-  dummies.push(D);CAM.ctr.set(x,0,z);$('bNext').classList.remove('on');}
+  dummies.push(D);CAM.ctr.set(x,0,z);spotsT=4;$('bNext').classList.remove('on');}
 $('bNext').addEventListener('pointerdown',e=>{e.stopPropagation();audio();spawn();});
 $('bSlow').addEventListener('pointerdown',e=>{e.stopPropagation();slowmo=!slowmo;TS=slowmo?0.35:1;$('bSlow').classList.toggle('on',slowmo);});
-$('bCombo').addEventListener('pointerdown',e=>{e.stopPropagation();audio();COMBO.start();});
+$('bSpots').addEventListener('pointerdown',e=>{e.stopPropagation();spotsOn=!spotsOn;$('bSpots').classList.toggle('on',spotsOn);});
 
 // ---------- loop ----------
 let started=false,last=0,T=0,statT=0;
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();const pr=Math.min(devicePixelRatio||1,2);ov.width=w*pr;ov.height=h*pr;og.setTransform(pr,0,0,pr,0,0);}
 addEventListener('resize',resize);
-function drawOverlay(){og.clearRect(0,0,innerWidth,innerHeight);const now=performance.now();
+function drawOverlay(rdt){og.clearRect(0,0,innerWidth,innerHeight);const now=performance.now();
   for(let i=trails.length-1;i>=0;i--){const t=trails[i];const a=1-(now-t.t)/(t.big?380:220);if(a<=0){trails.splice(i,1);continue;}og.strokeStyle='rgba(255,'+(W.blade?235:200)+','+(W.blade?235:170)+','+a*0.9+')';og.lineWidth=(t.big?7:5)*a+1;og.lineCap='round';og.beginPath();og.moveTo(t.px,t.py);og.lineTo(t.x,t.y);og.stroke();}
-  COMBO.draw(og);}
+  drawSpots(og,rdt);drawBlood(og,rdt);}
 function tick(rdt){holdCheck();let dt=rdt*TS;if(hitStop>0){hitStop-=rdt;dt*=0.08;}T+=dt;
   COMBO.update(dt,rdt);runLater(dt,rdt);updGrabs(rdt);
   for(const d of dummies)d.update(dt);
@@ -4903,9 +5046,9 @@ function tick(rdt){holdCheck();let dt=rdt*TS;if(hitStop>0){hitStop-=rdt;dt*=0.08
   bulb.position.x=0.2+Math.sin(T*0.7)*0.03;bulbM.position.x=bulb.position.x;
   if(msgT>0){msgT-=rdt;if(msgT<=0)$('msg').style.opacity=0;}if(subT>0){subT-=rdt;if(subT<=0)$('sub').style.opacity=0;}
   statT-=rdt;if(statT<=0){statT=0.2;HUD.stat();}
-  renderer.render(scene,camera);drawOverlay();}
+  renderer.render(scene,camera);drawOverlay(rdt);}
 function frame(now){requestAnimationFrame(frame);const rdt=Math.min(0.05,(now-last)/1000);last=now;if(!started){renderer.render(scene,camera);return;}tick(rdt);}
-window.__rd={PA,WMESH,get W(){return W;},get D(){return D;},tick,pickBody,strike,contact,COMBO,setWeapon,WEAPONS,camera,CAM,spawn,J,ZONES,arms,renderer,scene,get TS(){return TS;},set TS(v){TS=v;},pickZone,FIN,onDown,onMove,onUp};
+window.__rd={get SEQ(){return SEQ;},weakAt,PA,WMESH,get W(){return W;},get D(){return D;},tick,pickBody,strike,contact,COMBO,setWeapon,WEAPONS,camera,CAM,spawn,J,ZONES,arms,renderer,scene,get TS(){return TS;},set TS(v){TS=v;},pickZone,FIN,onDown,onMove,onUp};
 function boot(){Gore.init();resize();const L=new THREE.GLTFLoader();
   L.parse(b64buf(window.__AV),'',g=>{avatarGLTF=g;makeArms();HUD.bar();L.parse(b64buf(window.__AN),'',a=>{animGLTF=a;
     CAM.ctr.set(0,0,0);updCamera(0);spawn();updCamera(0);
