@@ -5027,6 +5027,7 @@ Dummy.prototype.gashHit=function(z,pt,sdir,ndir,len,kind){const bone=this.rig.jo
   const heavy=!!W.sever;const f=clamp(HITPW,0.25,2.6);let w=kind==='stab'?0.014:(heavy?0.034:0.02),depth=kind==='stab'?0.09:(heavy?0.16:0.06),hl=kind==='stab'?0.024:len*0.5;
   // harder = wider, deeper, longer; bullets: small entry, ragged bigger exit
   if(kind==='bullet'){w=0.005*(0.6+0.6*f);hl=0.008*(0.7+0.5*f);depth=0.6;}else if(kind==='exit'){w=0.011*(0.5+0.8*f);hl=0.016*(0.6+0.8*f);depth=0.08;}
+  else if(kind==='crater'){w=0.03+0.012*f;hl=0.035+0.015*f;depth=0.35;}
   else if(kind==='split'){w=0.006+0.004*f;hl=0.02+0.015*f;depth=0.02;}
   else{w*=0.5+0.42*f;depth*=0.55+0.5*f;if(kind==='stab')hl*=0.65+0.4*f;}
   this.gashAdd(bone,C,S,N,D,hl,w,depth);if(this.org)for(const o of this.org)o.visible=true;};
@@ -5069,7 +5070,7 @@ Dummy.prototype.buildOrgans=function(){if(this.org)return;const m=orgMats();this
 {const DS=Dummy.prototype.dispose;Dummy.prototype.dispose=function(){if(this.org)for(const o of this.org){if(o.parent)o.parent.remove(o);o.geometry.dispose();}return DS.apply(this,arguments);};}
 // a deep belly cut lets a loop of intestine slide out and hang
 {const GH=Dummy.prototype.gashHit;Dummy.prototype.gashHit=function(z,pt,sdir,ndir,len,kind){GH.call(this,z,pt,sdir,ndir,len,kind);
-  if((z[3]==='gut'||z[3]==='pelvis')&&kind==='slash'&&(W.sever||Math.random()<0.5)&&this.guts.length<3){const bone=this.rig.joints[z[0]];const C=pt.clone().addScaledVector(ndir,-z[2]*0.9);
+  if((z[3]==='gut'||z[3]==='pelvis')&&(kind==='slash'||kind==='crater')&&(W.sever||Math.random()<0.5)&&this.guts.length<3){const bone=this.rig.joints[z[0]];const C=pt.clone().addScaledVector(ndir,-z[2]*0.9);
     try{const g=new Guts(this,bone,bone,z[0]);g.n=W.sever?20:13;g.p=[];g.o=[];for(let i=0;i<g.n;i++){const q=C.clone().add(new V3(rnd(-.02,.02),-i*0.012,0)).addScaledVector(ndir,-0.01*Math.sin(i/g.n*Math.PI));g.p.push(q);g.o.push(q.clone());}
       g.la=bone.worldToLocal(C.clone());g.lb=bone.worldToLocal(C.clone().addScaledVector(sdir,0.04));g.seg=0.05;this.guts.push(g);sndFlesh(1.1);}catch(e){console.error(e);}}};}
 
@@ -5662,6 +5663,26 @@ for(const k in WPH){if(k==='fists')continue;WPH[k].k*=0.62;WPH[k].z*=0.85;}
     if(this.atk&&!this.atk.init){this.atk.init=1;this.atk.weak=hurt;HUD.sub(hurt>0.6?'HE SWINGS WEAKLY':'HE FIGHTS BACK');}}
   return r;};}
 {const PH=playerHit;playerHit=function(){PH();CAM.shake=1.4;if(D&&D.alive)voice(D,'grunt');};}
+// ---------- shotgun: close blasts tear chunks out of him and blow limbs off ----------
+let BLAST=null;
+{const B1=bulletHit;bulletHit=function(h,dir,pw,pellets){if(BLAST&&pellets&&h&&h.d)BLAST.push({h,dir:dir.clone()});return B1.apply(this,arguments);};window.__bulletHit=bulletHit;}
+{const F0=fireGun;fireGun=function(x,y){const big=W.id==='shotgun';if(big)BLAST=[];try{F0.apply(this,arguments);}finally{const L=BLAST;BLAST=null;if(big&&L&&L.length)shotgunGore(L);}};}
+function shotgunGore(L){const G=new Map();for(const e of L){const k=(e.h.d._gid||(e.h.d._gid=Math.random()))+'|'+e.h.zi;if(!G.has(k))G.set(k,[]);G.get(k).push(e);}
+  for(const arr of G.values()){const h=arr[0].h,d=h.d,z=h.z,zone=z[3];const dist=camera.position.distanceTo(d.p[z[0]]);const n=arr.length;
+    const close=Math.max(0,Math.min(1,(3.2-dist)/2.2));const power=n*(0.4+close);if(power<1.6)continue;
+    const dir=arr.reduce((a,e)=>a.add(e.dir),new V3()).normalize();const ax=zonePoint(h,new V3());const pt=ax.clone().addScaledVector(dir,-z[2]*0.9),ex=ax.clone().addScaledVector(dir,z[2]*0.9);
+    // chunks of meat, fat and bone fly out the back and spatter back toward you
+    const cnt=Math.min(26,Math.round(power*4));for(let i=0;i<cnt;i++){const k=['flesh','dark','pink','flesh',zone==='chest'||zone==='head'||power>3?'bone':'dark'][(Math.random()*5)|0];
+      const back=Math.random()<0.3;const v=dir.clone().multiplyScalar(back?-rnd(0.8,2):rnd(2.5,7)).add(new V3(rnd(-1.6,1.6),rnd(0.2,2.4),rnd(-1.6,1.6)));
+      Gore.chunk((back?pt:ex).clone().add(new V3(rnd(-.03,.03),rnd(-.03,.03),rnd(-.03,.03))),v,k,rnd(0.01,0.03)*(0.8+0.3*close));}
+    Gore.spray(ex.clone(),dir.clone(),Math.round(30*power),3.5,0.8,0.01);Gore.spray(pt.clone(),dir.clone().negate(),Math.round(10*power),1.6,0.6,0.008);
+    d.bleed+=0.02*power;sndFlesh(1.4);noiseHit(0.12,2500,300,0.7,'lowpass');
+    // a fist-sized crater you can see into
+    try{HITPW=Math.min(2.6,power*0.6);const pr=new V3().crossVectors(dir,Math.abs(dir.y)<0.9?new V3(0,1,0):new V3(1,0,0)).normalize();d.gashHit(z,ax,pr,dir,0.05,'crater');}catch(e){console.error(e);}
+    // limbs blown off at close range
+    if(/arm|forearm|thigh|shin/.test(zone)&&power>=2.4){const root=cutRoot(zone,h.t,z);if(root){try{if(d.sever(root,dir)){HUD.msg(/Hand|ForeArm|Arm/.test(root)?'ARM BLOWN OFF':'LEG BLOWN OFF');voice(d,'scream');d.stun+=0.8;}}catch(e){console.error(e);}}}
+    else if(power>=2.4&&(zone==='chest'||zone==='gut'))HUD.sub(zone==='gut'?'GUTTED':'CHEST BLOWN OPEN');}}
+window.__fire=(x,y)=>fireGun(x,y);
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
