@@ -5436,7 +5436,7 @@ const MOVES={
  mace:[{n:'THRUST',pw:0.9},{n:'BACKHAND',pw:1.2,arc:'side'},{n:'OVERHEAD',pw:1.5,arc:'down'},{n:'CRUSH',pw:2.0,arc:'down',big:1}],
  katana:[{n:'THRUST',pw:1},{n:'CUT',pw:1.2,cut:1},{n:'CUT',pw:1.3,cut:1},{n:'CUT',pw:1.45,cut:1},{n:'CLEAVE',pw:1.8,cut:1,big:1}]};
 function chainMove(){const now=performance.now()/1000;if(now-CHAIN.t<0.62&&CHAIN.w===W.id)CHAIN.n++;else CHAIN.n=1;CHAIN.t=now;CHAIN.w=W.id;const L=MOVES[W.id];const mv=L[Math.min(CHAIN.n-1,L.length-1)];
-  if(CHAIN.n>=2)HUD.chain(CHAIN.n,mv.n);if(CHAIN.n===4||CHAIN.n===L.length||(CHAIN.n>L.length&&CHAIN.n%3===0)){TS=0.35;rlater(0.4,()=>{if(!SEQ.on)TS=slowmo?0.35:1;});}return mv;}
+  if(CHAIN.n>=2)HUD.chain(CHAIN.n,mv.n);return mv;}
 function strike(h,pw,force,mv){const fist=W.id==='fists';const A=arms[fist?(punchSide=1-punchSide):1];if(!force&&A.st&&A.st.k==='strike'&&A.st.t<A.st.wind+A.st.go*0.6)return;
   mv=mv||{n:'HIT',pw:1};const quick=CHAIN.n>1?0.65:1;
   if(mv.cut&&W.blade&&h.d){autoSlash(h,(pw||W.swing)*mv.pw,mv);return;}
@@ -5554,7 +5554,7 @@ function gesture(p){const P=p.path;if(P.length<6||!D)return null;
   if(L>md*0.45&&Math.abs(dy)>Math.abs(dx)*1.5&&Math.hypot(dx,dy)>L*0.75&&spd>1.2)return {type:dy>0?'CLEAVE':'LAUNCHER',spd,pts,hs};
   return null;}
 const SEQ={on:false,cine:0,
-  run(g,p){if(this.on||!D)return;const d=D;this.on=true;this.cine=1;TS=0.3;$('vig').style.opacity=1;CHAIN.n=0;
+  run(g,p){if(this.on||!D)return;const d=D;this.on=true;this.cine=1;CSLOW=1;$('vig').style.opacity=0.35;CHAIN.n=0;
     const pw0=clamp(g.spd/2.2,0.8,2.0);const hs=g.hs.slice();const right=new V3(1,0,0).applyQuaternion(camera.quaternion),up=new V3(0,1,0);
     const z=n=>pickZone(d,n);let steps=[];const add=(t,fn)=>steps.push([t,fn]);
     const hit=(h,dir,pw,kind,mv)=>{if(!h)return;if(W.id==='fists'||(!W.blade&&!W.heavy)){strike(h,pw,true,mv||{n:'HIT',pw:1,arc:mv&&mv.arc});return;}
@@ -5579,9 +5579,9 @@ const SEQ={on:false,cine:0,
       if(!W.blade)add(0.1,()=>{const k=clamp(g.spd/2,1,2.2);for(let i=0;i<d.p.length;i++)if(d.piece[i]===d.main)d.addVel(i,_v.set(0,2.6*k,0).addScaledVector(h.dir,1.2*k));d.fall();HUD.sub('AIRBORNE');});
       else L.slice(1,3).forEach((q,k)=>add(0.15+k*0.12,()=>hit(q,up.clone(),pw0*1.4)));}
     HUD.msg(title);if(sub)HUD.sub(sub);CAM.shake=0.4;
-    let end=0;for(const [t,fn] of steps){rlater(0.05+t,fn);end=Math.max(end,t);}
+    let end=0;for(const [t,fn] of steps){rlater(0.05+t*1.35,fn);end=Math.max(end,t*1.35);}
     rlater(end+0.9,()=>{this.on=false;this.cine=0;$('vig').style.opacity=0;TS=slowmo?0.35:1;});},
-  update(dt,rdt){if(this.on&&hitStop<=0)TS=0.3;},draw(g){}};
+  update(dt,rdt){},draw(g){}}; // the finished combo plays out in real time (the slow-motion was while you were drawing it)
 const COMBO=SEQ;
 const FIN={
   fists(d,pw,dbl){const h=pickZone(d,'head');if(!h)return;strike(h,2.2*pw,true,{n:'BACKFIST',pw:1,arc:'side',big:1});rlater(0.12,()=>{if(d.alive&&(dbl||d.hp<45))d.breakJoint('Neck',1.5,d.p[J.Neck].clone(),new V3(1,0,0).applyQuaternion(camera.quaternion));});HUD.sub(dbl?'NECK SNAP':'SPINNING BACKFIST');},
@@ -5631,7 +5631,8 @@ function drawOverlay(rdt){og.clearRect(0,0,innerWidth,innerHeight);const now=per
   for(let i=trails.length-1;i>=0;i--){const t=trails[i];const a=1-(now-t.t)/(t.big?380:220);if(a<=0){trails.splice(i,1);continue;}og.strokeStyle='rgba(255,'+(W.blade?235:200)+','+(W.blade?235:170)+','+a*0.9+')';og.lineWidth=(t.big?7:5)*a+1;og.lineCap='round';og.beginPath();og.moveTo(t.px,t.py);og.lineTo(t.x,t.y);og.stroke();}
   drawSpots(og,rdt);drawBlood(og,rdt);}
 // combo time: once he reads that you're in a combo (2+ chained hits, or a long gesture being drawn), the world slows until it ends
-let CSLOW=1;function comboSlow(rdt){let on=false;try{const now=performance.now()/1000;on=!SEQ.on&&TS>0.5&&D&&D.alive&&((CMB.n>=2&&now-CMB.t<0.9)||comboHold());}catch(e){}
+let CSLOW=1;function comboSlow(rdt){let on=false;try{const now=performance.now()/1000;let drawing=false;const m=Math.min(innerWidth,innerHeight);for(const p of PTR.values()){if(p.mode!=='swipe')continue;let L=0;const P=p.path;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(L>0.22*m)drawing=true;}
+    on=!SEQ.on&&TS>0.5&&D&&D.alive&&((CMB.n>=2&&now-CMB.t<0.9)||drawing);}catch(e){}
   CSLOW+=((on?0.42:1)-CSLOW)*Math.min(1,rdt*(on?10:3));const v=document.getElementById('vig');if(v&&!SEQ.on)v.style.opacity=((1-CSLOW)/0.58*0.55).toFixed(2);return CSLOW;}
 function tick(rdt){holdCheck();let dt=rdt*TS*comboSlow(rdt);if(hitStop>0){hitStop-=rdt;dt*=0.08;}T+=dt;
   COMBO.update(dt,rdt);runLater(dt,rdt);updGrabs(rdt);
