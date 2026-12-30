@@ -5458,7 +5458,10 @@ function swingTo(p,x,y){const A=arms[1];const nd=new THREE.Vector2(x/innerWidth*
   // the hand can't float to wherever the finger is: it moves on the shell your arm can reach from the shoulder, in front of you,
   // and the weapon (or the fist's knuckles) is what points at the finger
   const S=PA.sh[1].clone().add(PA.off||new V3());const dv=P.clone().sub(S);dv.x=clamp(dv.x,-0.42,0.38);dv.y=clamp(dv.y,-0.5,0.32);dv.z=Math.min(dv.z,-0.3);dv.normalize();
-  const reach=(PA.L1+PA.L2)*(W.id==='fists'?0.95:0.78);A.follow=S.clone().addScaledVector(dv,reach);A.aimPt=P;A.followT=0.25;}
+  // pulling the finger away from him cocks the swing: the arm draws back and up, the weapon tilts back over your shoulder
+  let away=0;if(D){const c=D.p[J.Spine2].clone().project(camera);const cx=(c.x+1)/2*innerWidth,cy=(1-c.y)/2*innerHeight;const dd=Math.hypot(x-cx,y-cy);if(A.lastD!=null)away=dd-A.lastD;A.lastD=dd;}
+  A.cock=clamp((A.cock||0)+(away>2?0.25:away<-2?-0.5:0),0,1);A.away=away;
+  const reach=(PA.L1+PA.L2)*(W.id==='fists'?0.95:0.78)*(1-0.3*A.cock);A.follow=S.clone().addScaledVector(dv,reach).add(new V3(0,0.07*A.cock,0.1*A.cock));A.aimPt=A.cock>0.3?P.clone().add(new V3(0,0.6*A.cock,0.5*A.cock)):P;A.followT=0.25;}
 function updArms(dt){if(typeof WP!=='undefined')WP.dt=dt;CAM.lunge=Math.max(0,CAM.lunge-dt*3);
   for(let i=0;i<2;i++){const A=arms[i];let T=(W.id==='fists'||i===0)&&(D&&D.alive&&!D.fallen)?GUARD[i].clone():REST[i].clone();A.curl+=((W.id==='fists'||i===1?1:0.3)-A.curl)*Math.min(1,dt*10);A.pitch=0.5;A.palm=W.id==='fists'||i===0?_v4.set(-0.35*A.side,-1,0).normalize().clone():new V3(-A.side,0,0);
     if(i===1&&W.id!=='fists'){T.set(0.13,-0.27,-0.44);A.pitch=W.id==='knife'?1.25:0.95;}
@@ -5497,20 +5500,24 @@ function onMove(e){const p=PTR.get(e.pointerId);if(!p)return;const now=performan
   if(p.mode==='grab'){grabMove(p);return;}
   if(p.mode==='swipe'&&!SEQ.on){trails.push({x:p.x,y:p.y,t:now,px:p.x-dx,py:p.y-dy});const seg=Math.hypot(dx,dy);const dtm=Math.max(4,now-(p.lt||p.t0));p.lt=now;const spd=seg/dtm*400/Math.min(innerWidth,innerHeight);p.vmax=Math.max(p.vmax||0,spd);
     swingTo(p,p.x,p.y);
-    if(spd>0.55){const steps=Math.max(1,Math.ceil(seg/7));for(let s=1;s<=steps;s++){const x=p.x-dx+dx*s/steps,y=p.y-dy+dy*s/steps;const h=pickBody(x,y);if(!h)continue;
+    if(spd>0.55&&!(p.Q==null&&arms[1].away>1.5)){const steps=Math.max(1,Math.ceil(seg/7));for(let s=1;s<=steps;s++){const x=p.x-dx+dx*s/steps,y=p.y-dy+dy*s/steps;const h=pickBody(x,y);if(!h)continue;
         const key=W.blade?h.zi:'z'+h.z[3];if(p.hits.has(key))continue;if(!W.blade&&p.hits.size>=2)continue;p.hits.add(key);p.crossed.push(h);
         const sd=new V3().copy(camera.up).applyQuaternion(camera.quaternion).multiplyScalar(-dy).add(new V3(1,0,0).applyQuaternion(camera.quaternion).multiplyScalar(dx)).normalize();
         const dir=sd.clone().multiplyScalar(0.85).add(h.dir.clone().multiplyScalar(0.4)).normalize();
         // speed is power, and swipes chained back and forth hit harder
-        if(p.Q==null){p.Q=swingQuality(p,spd);rateSwing(p.Q);}let pw=(0.25+1.55*Math.pow(p.Q,1.3))*W.swing*(1+Math.min(0.3,(SW.n-1)*0.1))*(p.hits.size>1&&!W.blade?0.6:1);
+        if(p.Q==null){p.Q=swingQuality(p,spd);rateSwing(p.Q,p.windup);}let pw=(0.12+1.68*Math.pow(p.Q,1.3))*W.swing*(1+Math.min(0.3,(SW.n-1)*0.1))*(p.hits.size>1&&!W.blade?0.6:1);
         if(!p.whoosh){p.whoosh=1;whoosh(spd,W.heavy);}if(SW.n>=2&&p.hits.size===1)HUD.chain(SW.n,W.blade?'SLASH':'SWING');contact(h,dir,pw,W.blade?'slash':'blunt',{sdir:sd});}}}}
 // how good was that swing: speed through the target, a real wind-up before contact, a clean line, still accelerating
 function swingQuality(p,spd){const P=p.path,m=Math.min(innerWidth,innerHeight);let run=0;for(let i=1;i<P.length;i++)run+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);run/=m;
   const n=Math.min(8,P.length-1);let turn=0,cnt=0;for(let i=P.length-n;i<P.length-1;i++){if(i<1)continue;const a=Math.atan2(P[i][1]-P[i-1][1],P[i][0]-P[i-1][0]),b=Math.atan2(P[i+1][1]-P[i][1],P[i+1][0]-P[i][0]);let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));turn+=Math.abs(d);cnt++;}
   const wob=cnt?turn/cnt:0;const sF=clamp((spd-0.5)/(W.heavy?2.3:1.9),0,1),wF=clamp(run/(W.heavy?0.34:0.26),0.12,1),lF=clamp(1.15-wob*1.5,0.3,1),aF=clamp(spd/Math.max(0.01,p.vmax||spd),0.5,1);
-  return clamp(Math.pow(sF,1.1)*wF*lF*(0.6+0.4*aF),0,1);}
-function rateSwing(q){const r=q<0.25?'WEAK':q<0.5?'OK':q<0.72?'GOOD':q<0.88?'CLEAN':'PERFECT';HUD.sub(r+' SWING  '+Math.round(q*100)+'%');CMB.rs=r+' '+Math.round(q*100)+'%';CMB.rt=performance.now()/1000;if(q>=0.88){hitstop(0.09);CAM.shake=Math.max(CAM.shake,0.6);}}
-function onUp(e){const p=PTR.get(e.pointerId);if(!p)return;PTR.delete(e.pointerId);const el=performance.now()-p.t0;
+  // wind-up: did the finger first pull back the other way before swinging through? (a backswing, like a real swing)
+  let ex=0,ey=0;for(let i=Math.max(1,P.length-4);i<P.length;i++){ex+=P[i][0]-P[i-1][0];ey+=P[i][1]-P[i-1][1];}const el=Math.hypot(ex,ey)||1;ex/=el;ey/=el;
+  let back=0;for(let i=1;i<P.length;i++){const dx=P[i][0]-P[i-1][0],dy=P[i][1]-P[i-1][1];const dl=Math.hypot(dx,dy);if(dl<1e-3)continue;if((dx*ex+dy*ey)/dl<-0.35)back+=dl;}
+  back/=m;const bF=clamp(back/(W.heavy?0.16:0.11),0,1);p.windup=bF;
+  return clamp(Math.pow(sF,1.1)*wF*lF*(0.6+0.4*aF)*(0.4+0.6*bF),0,1);}
+function rateSwing(q,wu){window.__lastQ=[q,wu];const r=q<0.25?'WEAK':q<0.5?'OK':q<0.72?'GOOD':q<0.88?'CLEAN':'PERFECT';HUD.sub(r+' SWING  '+Math.round(q*100)+'%'+(wu!=null&&wu<0.3?'  · NO WIND-UP':''));CMB.rs=r+' '+Math.round(q*100)+'%';CMB.rt=performance.now()/1000;if(q>=0.88){hitstop(0.09);CAM.shake=Math.max(CAM.shake,0.6);}}
+function onUp(e){const p=PTR.get(e.pointerId);if(!p)return;PTR.delete(e.pointerId);arms[1].lastD=null;arms[1].cock=0;const el=performance.now()-p.t0;
   if(p.mode==='grab'){grabRelease(p);return;}
   if(p.mode==='swipe'){const g=gesture(p);if(g)SEQ.run(g,p);return;}
   if(!p.mode&&el<300&&p.h&&!SEQ.on){const h=pickBody(p.x,p.y)||p.h;strike(h,null,false,chainMove());}}
@@ -5623,7 +5630,10 @@ addEventListener('resize',resize);
 function drawOverlay(rdt){og.clearRect(0,0,innerWidth,innerHeight);const now=performance.now();
   for(let i=trails.length-1;i>=0;i--){const t=trails[i];const a=1-(now-t.t)/(t.big?380:220);if(a<=0){trails.splice(i,1);continue;}og.strokeStyle='rgba(255,'+(W.blade?235:200)+','+(W.blade?235:170)+','+a*0.9+')';og.lineWidth=(t.big?7:5)*a+1;og.lineCap='round';og.beginPath();og.moveTo(t.px,t.py);og.lineTo(t.x,t.y);og.stroke();}
   drawSpots(og,rdt);drawBlood(og,rdt);}
-function tick(rdt){holdCheck();let dt=rdt*TS;if(hitStop>0){hitStop-=rdt;dt*=0.08;}T+=dt;
+// combo time: once he reads that you're in a combo (2+ chained hits, or a long gesture being drawn), the world slows until it ends
+let CSLOW=1;function comboSlow(rdt){let on=false;try{const now=performance.now()/1000;on=!SEQ.on&&TS>0.5&&D&&D.alive&&((CMB.n>=2&&now-CMB.t<0.9)||comboHold());}catch(e){}
+  CSLOW+=((on?0.42:1)-CSLOW)*Math.min(1,rdt*(on?10:3));const v=document.getElementById('vig');if(v&&!SEQ.on)v.style.opacity=((1-CSLOW)/0.58*0.55).toFixed(2);return CSLOW;}
+function tick(rdt){holdCheck();let dt=rdt*TS*comboSlow(rdt);if(hitStop>0){hitStop-=rdt;dt*=0.08;}T+=dt;
   COMBO.update(dt,rdt);runLater(dt,rdt);updGrabs(rdt);
   for(const d of dummies)d.update(dt);
   Gore.update(dt);updCamera(rdt);updArms(rdt*(COMBO.on?0.6:1)*Math.max(TS,0.5));
