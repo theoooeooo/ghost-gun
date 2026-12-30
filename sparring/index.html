@@ -4349,27 +4349,27 @@ const ZNAME={head:'HEAD',neck:'NECK',chest:'CHEST',gut:'GUT',pelvis:'PELVIS',arm
 // ---------- gore (from GHOST GUN) ----------
 const Gore={
   init(){const N=1600;this.N=N;this.dropG=new THREE.IcosahedronGeometry(1,0);
-    this.dropM=new THREE.MeshStandardMaterial({color:0x4a0303,roughness:0.15,metalness:0.05,emissive:0x0a0000});
+    this.dropM=new THREE.MeshStandardMaterial({color:0x160101,roughness:0.1,metalness:0.05,emissive:0x020000});
     this.drops=new THREE.InstancedMesh(this.dropG,this.dropM,N);this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.drops.frustumCulled=false;scene.add(this.drops);
     this.d=[];for(let i=0;i<N;i++)this.d.push({a:false,p:new V3(),v:new V3(),s:0});this.di=0;
     const NS=1200;this.NS=NS;const sg=new THREE.PlaneGeometry(1,1);sg.rotateX(-Math.PI/2);
     this.splatM=new THREE.MeshStandardMaterial({color:0xffffff,map:splatTex,transparent:true,depthWrite:false,roughness:0.15,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
-    this.splats=new THREE.InstancedMesh(sg,this.splatM,NS);for(let i=0;i<NS;i++)this.splats.setColorAt(i,new THREE.Color(0x300000));this.splats.count=0;this.splats.frustumCulled=false;this.splats.receiveShadow=true;scene.add(this.splats);this.si=0;this.sn=0;
+    this.splats=new THREE.InstancedMesh(sg,this.splatM,NS);for(let i=0;i<NS;i++)this.splats.setColorAt(i,new THREE.Color(0x080000));this.splats.count=0;this.splats.frustumCulled=false;this.splats.receiveShadow=true;scene.add(this.splats);this.si=0;this.sn=0;
     this.mist=[];const mm=new THREE.SpriteMaterial({map:softTex,color:0x3a0202,transparent:true,depthWrite:false,opacity:0.5});
     for(let i=0;i<60;i++){const s=new THREE.Sprite(mm.clone());s.visible=false;scene.add(s);this.mist.push({s,t:0,life:1,v:new V3(),r0:0,r1:0});}this.mi=0;
     this.chunks=[];this.chunkG=[0,1,2].map(()=>{const g=new THREE.IcosahedronGeometry(1,1);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)*rnd(.6,1.3),p.getY(i)*rnd(.5,1.2),p.getZ(i)*rnd(.6,1.3));g.computeVertexNormals();return g;});
-    this.chunkM={flesh:new THREE.MeshStandardMaterial({color:0x8a1010,roughness:0.3,emissive:0x200000}),dark:new THREE.MeshStandardMaterial({color:0x3a0505,roughness:0.25}),
+    this.chunkM={flesh:new THREE.MeshStandardMaterial({color:0x3a0405,roughness:0.22,emissive:0x050000}),dark:new THREE.MeshStandardMaterial({color:0x140202,roughness:0.18}),
       skin:new THREE.MeshStandardMaterial({color:0xb07a5c,roughness:0.6}),pink:new THREE.MeshStandardMaterial({color:0xc4707a,roughness:0.3,emissive:0x200008}),bone:new THREE.MeshStandardMaterial({color:0xe8dcc4,roughness:0.45}),hair:new THREE.MeshStandardMaterial({color:0x2a2018,roughness:0.9})};
     this.woundM=new THREE.MeshBasicMaterial({color:0x200000,map:splatTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4});
     this.slashM=new THREE.MeshBasicMaterial({color:0x3a0000,map:slashTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,side:THREE.DoubleSide});
     this.bruiseM=new THREE.MeshBasicMaterial({color:0x2a0a20,map:softTex,transparent:true,opacity:0.0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});
-    this.poolM=new THREE.MeshStandardMaterial({color:0x1e0000,roughness:0.08,metalness:0,envMapIntensity:1,map:poolTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});},
+    this.poolM=new THREE.MeshStandardMaterial({color:0x060000,roughness:0.08,metalness:0,envMapIntensity:1,map:poolTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});},
   drop(p,v,s){const d=this.d[this.di];this.di=(this.di+1)%this.N;d.a=true;d.p.copy(p);d.v.copy(v);d.s=s;},
   spray(p,dir,n,speed,spread,size){for(let i=0;i<n;i++){const v=new V3(dir.x+rnd(-spread,spread),dir.y+rnd(-spread,spread),dir.z+rnd(-spread,spread)).normalize().multiplyScalar(speed*rnd(0.3,1.2));this.drop(p,v,(size||0.01)*rnd(0.5,1.5));}},
   puff(p,v,r1,life,op){const m=this.mist[this.mi];this.mi=(this.mi+1)%this.mist.length;m.s.visible=true;m.s.position.copy(p);m.v.copy(v);m.t=0;m.life=life;m.r0=r1*0.15;m.r1=r1;m.op=op||0.6;},
   splat(p,s,ny){if(this.sn<this.NS)this.sn++;const M=new THREE.Matrix4();const q=new Q().setFromAxisAngle(new V3(0,1,0),rnd(0,6));
     M.compose(new V3(p.x,(ny==null?0:ny)+0.004+Math.random()*0.003,p.z),q,new V3(s,1,s*rnd(0.7,1.4)));this.splats.setMatrixAt(this.si,M);
-    this.splats.setColorAt(this.si,new THREE.Color().setHSL(0,0.85,rnd(0.05,0.1)));this.si=(this.si+1)%this.NS;this.splats.count=this.sn;this.splats.instanceMatrix.needsUpdate=true;if(this.splats.instanceColor)this.splats.instanceColor.needsUpdate=true;},
+    this.splats.setColorAt(this.si,new THREE.Color().setHSL(rnd(0,0.015),0.9,rnd(0.012,0.03)));this.si=(this.si+1)%this.NS;this.splats.count=this.sn;this.splats.instanceMatrix.needsUpdate=true;if(this.splats.instanceColor)this.splats.instanceColor.needsUpdate=true;},
   chunk(p,v,kind,s){const g=this.chunkG[(Math.random()*3)|0];const m=new THREE.Mesh(g,this.chunkM[kind]);m.scale.setScalar(s);m.position.copy(p);m.castShadow=true;scene.add(m);
     this.chunks.push({m,v:v.clone(),av:new V3(rnd(-15,15),rnd(-15,15),rnd(-15,15)),rest:false,trail:kind!=='bone'});if(this.chunks.length>200){const c=this.chunks.shift();scene.remove(c.m);}},
   update(dt){const M=new THREE.Matrix4(),S=new V3(),Qi=new Q();
@@ -4648,10 +4648,10 @@ class Dummy{
   caps(R,par,dir){const Rn=JN[R];const kind=(Rn==='Spine'||Rn==='Spine2')?'torso':(Rn==='Head'||Rn==='Neck')?'neck':'limb';
     const r={Spine:0.16,Spine2:0.17,Head:0.065,Neck:0.07,LeftArm:0.06,RightArm:0.06,LeftForeArm:0.05,RightForeArm:0.05,LeftHand:0.04,RightHand:0.04,LeftUpLeg:0.095,RightUpLeg:0.095,LeftLeg:0.07,RightLeg:0.07,LeftFoot:0.05,RightFoot:0.05}[Rn]||0.06;
     const ax=_v.subVectors(this.p[R],this.p[par]).normalize().clone();
-    const mat=new THREE.MeshStandardMaterial({map:CAPT[kind],roughness:0.3,metalness:0,side:THREE.DoubleSide,emissive:0x1a0000,polygonOffset:true,polygonOffsetFactor:-1});
-    const mk=(bone,n)=>{const g=new THREE.Group();const disc=new THREE.Mesh(new THREE.CircleGeometry(r*1.18,22),mat);g.add(disc);
+    const mat=new THREE.MeshStandardMaterial({map:CAPT[kind],roughness:0.18,metalness:0,side:THREE.DoubleSide,emissive:0x000000,color:0x9a8a8a,polygonOffset:true,polygonOffsetFactor:-1});
+    const mk=(bone,n)=>{const g=new THREE.Group();const cg=new THREE.CircleGeometry(r*0.97,28);{const pa=cg.attributes.position;for(let i=1;i<pa.count;i++){const k=1+rnd(-0.07,0.05);pa.setXY(i,pa.getX(i)*k,pa.getY(i)*k);pa.setZ(i,-0.006);}}const disc=new THREE.Mesh(cg,mat);g.add(disc);
       const bn=new THREE.Mesh(new THREE.CylinderGeometry(r*0.22,r*0.26,0.035,8),Gore.chunkM.bone);bn.rotation.x=Math.PI/2;bn.position.z=0.012;if(kind!=='torso')g.add(bn);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.1,r*0.12,6,20),Gore.chunkM.flesh);g.add(ring);
+      
       attachAt(bone,g,this.p[R].clone(),n);this.stumps.push(g);return g;};
     mk(this.rig.joints[R],ax.clone().negate());mk(this.rig.joints[R].parent,ax.clone());
     // the cut sprays from both sides
@@ -4995,14 +4995,15 @@ function gashMat(mat){if(!mat||mat.userData.gash)return;const U={uGC:{value:[]},
       .replace('#include <morphtarget_vertex>','#include <morphtarget_vertex>\n vBP=transformed;{float gx,gd;float g=gashF(transformed,gx,gd);if(g>0.)transformed-=objectNormal*min(0.012*uGsc,0.5*uGS[0].w+0.004*uGsc)*pow(g,1.3);}');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vBP;\n'+GASH_GLSL)
       .replace('#include <color_fragment>',`#include <color_fragment>
-  float gWet=0.;{float gx,gd;float g=gashF(vBP,gx,gd);float ax=abs(gx);
+  float gWet=0.;if(!gl_FrontFacing){diffuseColor.rgb=vec3(.1,.006,.005);gWet=.9;}
+  {float gx,gd;float g=gashF(vBP,gx,gd);float ax=abs(gx);if(g>0.42)discard;
     if(g>-1.){vec3 cav=vec3(.06,.003,.003),mus=vec3(.42,.025,.02),raw=vec3(.66,.2,.17),fat=vec3(.82,.68,.4);
       vec3 c=ax<.42?mix(cav,mus,smoothstep(.1,.42,ax)):mix(mus,raw,smoothstep(.55,.8,ax));c=mix(c,fat,smoothstep(.8,.84,ax)*(1.-smoothstep(.87,.93,ax)));
       if(g>0.){float k=smoothstep(0.,.06,g);diffuseColor.rgb=mix(diffuseColor.rgb,c,k);gWet=k;}
       else{float rim=clamp(1.+g*1.6,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.12,.1),rim*.75);gWet=rim*.6;}}
     if(gd>0.){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.0,.0),gd*.92);gWet=max(gWet,gd);}}`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,0.1,gWet);');};
-  mat.customProgramCacheKey=()=>'gash'+pk+(mat.name||'');mat.needsUpdate=true;}
+  mat.side=THREE.DoubleSide;mat.customProgramCacheKey=()=>'gash'+pk+(mat.name||'');mat.needsUpdate=true;}
 Dummy.prototype.gashInit=function(){this.gm=[];this.model.traverse(o=>{if(o.isSkinnedMesh&&o.material&&!/Eye|Teeth|Headwear/.test(o.name)){gashMat(o.material);this.gm.push(o);}});};
 // world-space cut -> each mesh's bind space
 Dummy.prototype.gashAdd=function(bone,C,S,N,Dn,hl,w,depth){if(!this.gm)return;this.model.updateMatrixWorld(true);
@@ -5016,12 +5017,46 @@ Dummy.prototype.gashAdd=function(bone,C,S,N,Dn,hl,w,depth){if(!this.gm)return;th
 Dummy.prototype.gashHit=function(z,pt,sdir,ndir,len,kind){const bone=this.rig.joints[z[0]];if(!bone)return;
   const D=ndir.clone().normalize();let S=sdir.clone().addScaledVector(D,-sdir.dot(D));if(S.lengthSq()<1e-6)S.set(0,1,0);S.normalize();
   const N=new V3().crossVectors(S,D).normalize();const C=pt.clone().addScaledVector(D,-z[2]*0.95);
-  const heavy=!!W.sever;const w=kind==='stab'?0.009:(heavy?0.024:0.015);const depth=kind==='stab'?0.06:(heavy?0.1:0.045);
+  const heavy=!!W.sever;const w=kind==='stab'?0.01:(heavy?0.034:0.02);const depth=kind==='stab'?0.07:(heavy?0.16:0.06);
   this.gashAdd(bone,C,S,N,D,kind==='stab'?0.014:len*0.5,w,depth);};
 {const SP1=spawn;spawn=function(){const r=SP1.apply(this,arguments);try{if(D&&!D.gm)D.gashInit();}catch(e){console.error(e);}return r;};}
 {const U5=Dummy.prototype.update;Dummy.prototype.update=function(dt){U5.call(this,dt);if(this.gm)for(const o of this.gm){const U=o.material.userData.gash;if(U)U.uGT.value=T;}};}
 {const SL0=Dummy.prototype.slash;Dummy.prototype.slash=function(z,pt,sdir,ndir,len){SL0.call(this,z,pt,sdir,ndir,len);const m=this.wounds[this.wounds.length-1];if(m&&m.material===Gore.slashM){m.visible=false;}try{this.gashHit(z,pt,sdir,ndir,len*1.25,'slash');}catch(e){console.error(e);}};
  const ST0=Dummy.prototype.stab;Dummy.prototype.stab=function(z,pt,dir,deep){ST0.call(this,z,pt,dir,deep);if(!deep)return;try{const up=Math.abs(dir.y)<0.9?new V3(0,1,0):new V3(1,0,0);this.gashHit(z,pt,new V3().crossVectors(dir,up),dir,0.03,'stab');}catch(e){console.error(e);}};}
+// ---------- what's inside him: organs and bones sit inside the body and show through cuts that open him up ----------
+const ORG={};
+function orgMats(){if(ORG.m)return ORG.m;const M=(c,r,e)=>new THREE.MeshStandardMaterial({color:c,roughness:r==null?0.28:r,metalness:0,envMapIntensity:0.35,emissive:e||0x000000});
+  return ORG.m={lung:M(0x3a1a1e,0.45),heart:M(0x240304,0.2),liver:M(0x1a0403,0.16),stomach:M(0x3a221c,0.28),gut:M(0x3e1a17,0.16),bone:M(0x4e4536,0.5),marrow:M(0x5a1010,0.4),muscle:M(0x4a0606,0.32,0x070000),fat:M(0xb89a5a,0.4)};}
+Dummy.prototype.buildOrgans=function(){if(this.org)return;const m=orgMats();this.model.updateMatrixWorld(true);const P=this.rig.joints.map(b=>b?b.getWorldPosition(new V3()):new V3()),jb=n=>this.rig.joints[J[n]];this.org=[];
+  const fw=new V3(Math.sin(this.yaw),0,Math.cos(this.yaw)),up=new V3(0,1,0);const lat=new V3().subVectors(P[J.LeftArm],P[J.RightArm]).setY(0).normalize();
+  const put=(geo,mat,bone,pos,sc,rot)=>{const o=new THREE.Mesh(geo,mat);scene.add(o);o.position.copy(pos);const B=new THREE.Matrix4().makeBasis(lat,up,fw);o.quaternion.setFromRotationMatrix(B);if(rot)o.rotateX(rot);if(sc)o.scale.set(sc[0],sc[1],sc[2]);o.castShadow=false;o.receiveShadow=false;bone.attach(o);this.org.push(o);return o;};
+  const sph=new THREE.SphereGeometry(1,18,14);const S2=P[J.Spine2],S1=P[J.Spine],H=P[J.Hips],N=P[J.Neck];
+  const at=(base,u,l,f)=>base.clone().addScaledVector(up,u).addScaledVector(lat,l).addScaledVector(fw,f);
+  // chest: lungs, heart, ribs, sternum
+  for(const s of [1,-1])put(sph,m.lung,jb('Spine2'),at(S2,0.07,0.068*s,0.0),[0.062,0.11,0.07]);
+  put(sph,m.heart,jb('Spine2'),at(S2,0.01,0.03,0.045),[0.045,0.055,0.04]).rotateZ(0.4);
+  for(let k=0;k<8;k++){const y=-0.06+k*0.03;const rx=0.135-Math.abs(k-4)*0.006,rz=0.1-Math.abs(k-4)*0.004;
+    for(const s of [1,-1]){const c=new THREE.EllipseCurve(0,0,rx,rz,s>0?-Math.PI*0.45:Math.PI*0.55,s>0?Math.PI*0.42:Math.PI*1.42,false,0);const pts=c.getPoints(14).map(p=>new V3(p.x,0,p.y));
+      const tube=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),14,0.0065,5,false);put(tube,m.bone,jb('Spine2'),at(S2,y,0,-0.005),null);}}
+  put(new THREE.BoxGeometry(0.025,0.17,0.012),m.bone,jb('Spine2'),at(S2,0.04,0,0.098));
+  // belly: liver, stomach, a coil of intestines
+  put(sph,m.liver,jb('Spine'),at(S1,0.1,-0.055,0.03),[0.085,0.05,0.065]).rotateZ(-0.3);
+  put(sph,m.stomach,jb('Spine'),at(S1,0.09,0.06,0.04),[0.055,0.045,0.045]);
+  {const pts=[];let p=new V3(0,0,0);for(let i=0;i<46;i++){const a=i*0.9;p=new V3(Math.sin(a)*0.07*(0.6+0.4*Math.sin(i*0.37)),-0.06+i*0.0026+Math.sin(i*1.7)*0.01,Math.cos(a*1.3)*0.035);pts.push(p);}
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),220,0.017,8,false),m.gut,jb('Spine'),at(S1,0.0,0,0.035),null);}
+  // spine column and pelvis
+  for(let k=0;k<12;k++){const pp=H.clone().lerp(N,k/11);put(new THREE.CylinderGeometry(0.018,0.018,0.022,8),m.bone,jb(k<4?'Hips':k<8?'Spine':'Spine2'),pp.addScaledVector(fw,-0.075),null);}
+  put(new THREE.TorusGeometry(0.075,0.018,6,16,Math.PI*1.4),m.bone,jb('Hips'),at(H,0.02,0,0.0),[1,1,0.8],Math.PI/2);
+  // limb bones inside the meat
+  for(const z of ZONES){const nm=z[4];if(!/Arm|Leg|UpLeg/.test(nm))continue;const a=P[z[0]],b=P[z[1]];const L=a.distanceTo(b);const r=z[2]*0.2;
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.9,L*0.8,8),m.bone);scene.add(o);o.position.copy(a).lerp(b,0.5);o.quaternion.setFromUnitVectors(up,new V3().subVectors(b,a).normalize());this.rig.joints[z[0]].attach(o);this.org.push(o);}};
+{const GI=Dummy.prototype.gashInit;Dummy.prototype.gashInit=function(){GI.call(this);try{this.buildOrgans();}catch(e){console.error(e);}};}
+{const DS=Dummy.prototype.dispose;Dummy.prototype.dispose=function(){if(this.org)for(const o of this.org){if(o.parent)o.parent.remove(o);o.geometry.dispose();}return DS.apply(this,arguments);};}
+// a deep belly cut lets a loop of intestine slide out and hang
+{const GH=Dummy.prototype.gashHit;Dummy.prototype.gashHit=function(z,pt,sdir,ndir,len,kind){GH.call(this,z,pt,sdir,ndir,len,kind);
+  if((z[3]==='gut'||z[3]==='pelvis')&&kind==='slash'&&(W.sever||Math.random()<0.5)&&this.guts.length<3){const bone=this.rig.joints[z[0]];const C=pt.clone().addScaledVector(ndir,-z[2]*0.9);
+    try{const g=new Guts(this,bone,bone,z[0]);g.n=W.sever?20:13;g.p=[];g.o=[];for(let i=0;i<g.n;i++){const q=C.clone().add(new V3(rnd(-.02,.02),-i*0.012,0)).addScaledVector(ndir,-0.01*Math.sin(i/g.n*Math.PI));g.p.push(q);g.o.push(q.clone());}
+      g.la=bone.worldToLocal(C.clone());g.lb=bone.worldToLocal(C.clone().addScaledVector(sdir,0.04));g.seg=0.05;this.guts.push(g);sndFlesh(1.1);}catch(e){console.error(e);}}};}
 
 // ================= GRAPHICS: silhouettes, face shapes, eyes, hair strands, cloth + OIT, bevels, edge wear, weapon blood =================
 const GFX={opt:{smooth:true,hair:'a2c',oit:true,cloth:true},stats:{}};
@@ -5189,7 +5224,7 @@ float fbm(vec3 p){return vn(p)*0.55+vn(p*2.1)*0.3+vn(p*4.3)*0.15;}`;
 function wearMat(mat,U,o){o=o||{};mat.onBeforeCompile=sh=>{mat.userData.sh=sh;sh.uniforms.uBlood=U.uBlood;sh.uniforms.uWear={value:o.wear==null?1:o.wear};sh.uniforms.uBare={value:new THREE.Color(o.bare||0xc9c6bc)};sh.uniforms.uTipZ={value:o.tipZ||-0.5};
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float wear;varying float vWear;varying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWear=wear;vOP=position;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vWear;varying vec3 vOP;uniform float uBlood;uniform float uWear;uniform vec3 uBare;uniform float uTipZ;float gWear=0.0;float gBlood=0.0;\n'+NOISE_GLSL)
-      .replace('#include <color_fragment>','#include <color_fragment>\n{float n=fbm(vOP*55.0);gWear=smoothstep(0.32,0.62,vWear*1.2+n*0.55-0.15)*uWear;diffuseColor.rgb=mix(diffuseColor.rgb,uBare,gWear);\nfloat tip=clamp(0.35+(vOP.z/uTipZ)*0.8,0.0,1.3);float bn=fbm(vOP*38.0+3.1);gBlood=smoothstep(0.0,0.08,uBlood*tip*1.4-bn*0.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.16,0.006,0.004),gBlood*0.96);}')
+      .replace('#include <color_fragment>','#include <color_fragment>\n{float n=fbm(vOP*55.0);gWear=smoothstep(0.32,0.62,vWear*1.2+n*0.55-0.15)*uWear;diffuseColor.rgb=mix(diffuseColor.rgb,uBare,gWear);\nfloat tip=clamp(0.35+(vOP.z/uTipZ)*0.8,0.0,1.3);float bn=fbm(vOP*38.0+3.1);gBlood=smoothstep(0.0,0.08,uBlood*tip*1.4-bn*0.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.045,0.002,0.001)*(0.6+0.8*bn),gBlood*0.97);}')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,0.22,gWear),0.12,gBlood);')
       .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(mix(metalnessFactor,1.0,gWear),0.05,gBlood);');};mat.needsUpdate=true;}
 function wBlood(a){const m=WMESH[W&&W.id];if(m&&m.userData.U)m.userData.U.uBlood.value=Math.min(1.2,m.userData.U.uBlood.value+a);}
@@ -5311,7 +5346,7 @@ function addPool(d,j,max,rate){const m=new THREE.Mesh(new THREE.CircleGeometry(1
 // intestines from a cut torso: a little rope that hangs between the halves until it tears
 class Guts{constructor(d,ba,bb,R){this.d=d;this.ba=ba;this.bb=bb;this.R=R;this.n=14;this.seg=0.065;this.p=[];this.o=[];const a=d.p[R];for(let i=0;i<this.n;i++){const q=a.clone().add(new V3(rnd(-.03,.03),-i*0.02,rnd(-.03,.03)));this.p.push(q);this.o.push(q.clone());}
   this.la=ba.worldToLocal(a.clone());this.lb=bb.worldToLocal(a.clone());this.torn=false;
-  this.mat=new THREE.MeshStandardMaterial({color:0xc06a72,roughness:0.22,metalness:0,emissive:0x2a0008});this.mesh=new THREE.Mesh(new THREE.BufferGeometry(),this.mat);this.mesh.castShadow=true;this.mesh.frustumCulled=false;scene.add(this.mesh);}
+  this.mat=new THREE.MeshStandardMaterial({color:0x5a2622,roughness:0.16,metalness:0,emissive:0x060101});this.mesh=new THREE.Mesh(new THREE.BufferGeometry(),this.mat);this.mesh.castShadow=true;this.mesh.frustumCulled=false;scene.add(this.mesh);}
   update(dt){const h=Math.min(dt,1/30);const A=this.la.clone().applyMatrix4(this.ba.matrixWorld),B=this.lb.clone().applyMatrix4(this.bb.matrixWorld);
     for(let i=0;i<this.n;i++){const p=this.p[i],o=this.o[i];const v=_v.subVectors(p,o).multiplyScalar(0.985);o.copy(p);p.add(v);p.y-=9.8*h*h;}
     for(let it=0;it<8;it++){this.p[0].copy(A);if(!this.torn)this.p[this.n-1].lerp(B,0.5);
