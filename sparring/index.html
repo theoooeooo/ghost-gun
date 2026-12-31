@@ -7,6 +7,7 @@
 <style>
 html,body{-webkit-text-size-adjust:100%;margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:ui-monospace,Menlo,Consolas,monospace;color:#e6e1d6}
 #wrap,canvas{position:fixed;inset:0}
+#wrap canvas{filter:saturate(.7) contrast(1.14) brightness(.9) sepia(.1)}
 #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #top{position:fixed;left:0;right:0;top:max(8px,env(safe-area-inset-top));text-align:center;font-size:11px;letter-spacing:2px;pointer-events:none;text-shadow:0 1px 3px #000;opacity:.85}
 #top b{color:#ff8a72}
@@ -4198,7 +4199,7 @@ const _v=new V3(),_v2=new V3(),_v3=new V3(),_v4=new V3(),_q=new Q(),_q2=new Q(),
 // ---------- renderer / scene ----------
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.85;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('wrap').appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x060707);scene.fog=new THREE.Fog(0x060707,5,13);
@@ -5045,7 +5046,7 @@ const ORGTEX=(()=>{const c=document.createElement('canvas');c.width=c.height=256
     for(let k=0;k<14;k++){a+=(Math.random()-0.5)*0.9;x+=Math.cos(a)*7;y+=Math.sin(a)*7;g.lineTo(x,y);}g.stroke();}
   for(let i=0;i<60;i++){g.fillStyle='rgba(30,30,30,'+(0.2+Math.random()*0.4)+')';g.beginPath();g.arc(Math.random()*256,Math.random()*256,1+Math.random()*4,0,7);g.fill();}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);return t;})();
-function orgMats(){if(ORG.m)return ORG.m;const M=(c,r,e)=>new THREE.MeshPhysicalMaterial({color:c,roughness:r==null?0.3:r,metalness:0,envMapIntensity:0.35,emissive:e||0x000000,map:ORGTEX,bumpMap:ORGTEX,bumpScale:0.004,clearcoat:r!=null&&r>0.7?0:1,clearcoatRoughness:0.12});
+function orgMats(){if(ORG.m)return ORG.m;const M=(c,r,e)=>new THREE.MeshPhysicalMaterial({color:c,roughness:r==null?0.3:r,metalness:0,envMapIntensity:0.12,emissive:e||0x000000,map:ORGTEX,bumpMap:ORGTEX,bumpScale:0.004,clearcoat:r!=null&&r>0.7?0:1,clearcoatRoughness:0.12});
   return ORG.m={lung:M(0x2a0a0e,0.4),heart:M(0x170102,0.25),liver:M(0x0c0101,0.2),stomach:M(0x24100c,0.3),gut:M(0x260b09,0.22),bone:M(0x2c241a,0.85),marrow:M(0x3a0606,0.4),muscle:M(0x2a0303,0.32,0x030000),fat:M(0x4e3a20,0.4),spleen:M(0x14020a,0.22)};}
 Dummy.prototype.buildOrgans=function(){if(this.org)return;const m=orgMats();this.model.updateMatrixWorld(true);const P=this.rig.joints.map(b=>b?b.getWorldPosition(new V3()):new V3()),jb=n=>this.rig.joints[J[n]];this.org=[];
   const fw=new V3(Math.sin(this.yaw),0,Math.cos(this.yaw)),up=new V3(0,1,0);const lat=new V3().subVectors(P[J.LeftArm],P[J.RightArm]).setY(0).normalize();
@@ -5096,7 +5097,9 @@ Dummy.prototype.bruiseAt=function(bone,P,r,k){if(!this.gm)return;this.model.upda
 // organs render only inside open cuts (clipped in the body's bind space), so nothing can poke through intact skin
 function organClipMat(base,U,OB,skull){const m=base.clone();m.userData.OB={value:OB};m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.uniforms.uOB=m.userData.OB;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uOB;varying vec3 vOB;').replace('#include <begin_vertex>','#include <begin_vertex>\n vOB=(uOB*vec4(transformed,1.)).xyz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOB;\n'+GASH_GLSL).replace('void main() {',`void main() {
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOB;\n'+GASH_GLSL).replace('#include <color_fragment>',`#include <color_fragment>
+  {float n=fract(sin(dot(floor(vOB*900.),vec3(12.9,78.2,37.7)))*43758.5);float m=sin(vOB.x*260.+vOB.y*190.)*sin(vOB.z*230.-vOB.y*150.);
+   diffuseColor.rgb*=0.55;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.0,.0),clamp(.35+.35*m+.15*n,0.,.85));}`).replace('void main() {',`void main() {
   {float vis=0.;for(int i=0;i<${GASH_N};i++){if(i>=uGn)break;vec3 q=vOB-uGC[i].xyz;float hl=uGC[i].w;float a=dot(q,uGS[i].xyz);if(abs(a)>hl*0.92)continue;float dep=dot(q,uGD[i].xyz);if(dep<0.004*uGsc||dep>uGS[i].w+0.12*uGsc)continue;
     float open=clamp(max(0.,uGT-uGD[i].w)*5.,0.,1.);float taper=sqrt(max(0.,1.-pow(a/hl,2.)));float ax=abs(dot(q,uGN[i].xyz)),ww=uGN[i].w*taper*(0.5+0.5*open);if(ax<ww*0.62${skull?'&&!(ax<ww*0.36&&abs(a)<hl*0.7)':''})vis=1.;}if(vis<0.5)discard;}`);};m.customProgramCacheKey=()=>'organclip'+(skull?'s':'');return m;}
 Dummy.prototype.clipOrgans=function(){if(!this.org||!this.gm)return;this.model.updateMatrixWorld(true);const body=this.gm.find(o=>/Body/.test(o.name))||this.gm[0];const U=body.material.userData.gash;
@@ -5760,7 +5763,7 @@ function huntBuild(){if(HUNT.built)return;HUNT.built=true;const C=HUNT.cell,M=HU
     if(ch==='c'){const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.9,1.1),cm);m.position.set(P.x,0.45,P.z);m.castShadow=m.receiveShadow=true;scene.add(m);const b=new THREE.Box3(new V3(P.x-0.55,0,P.z-0.55),new V3(P.x+0.55,0.9,P.z+0.55));BOXES.push(b);HUNT.boxes.push(b);}
     if(ch==='P')HUNT.start=P.clone();if(ch==='E')HUNT.spots.push(P.clone());}
   // a few dim, flickering room lights
-  for(const [c,r,col] of [[2,2,0xffd7a0],[7,2,0x9fd0d8],[2,6,0xffb080],[7,6,0xffd7a0]]){const P=huntCenter(c,r);const l=new THREE.PointLight(col,1.6,9,1.6);l.position.set(P.x,2.7,P.z);scene.add(l);
+  for(const [c,r,col] of [[2,2,0xd8c79a],[7,2,0x9fc0a8],[2,6,0xc89a70],[7,6,0xb8c890]]){const P=huntCenter(c,r);const l=new THREE.PointLight(col,1.05,8,1.7);l.userData.b=1.05;l.position.set(P.x,2.7,P.z);scene.add(l);
     const t=new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8),new THREE.MeshBasicMaterial({color:col}));t.position.copy(l.position);scene.add(t);(HUNT.lights=HUNT.lights||[]).push(l);}}
 // flow field from the player's cell, so they find their way round corners
 function huntFlow(){const M=HUNT.map,R=M.length,Wd=M[0].length;const dist=Array.from({length:R},()=>new Array(Wd).fill(1e9));const [pc,pr]=huntCell(HUNT.pos.x,HUNT.pos.z);if(!huntFloor(pc,pr))return;
@@ -5813,6 +5816,7 @@ addEventListener('keydown',e=>{HUNT.keys[e.code]=true;});addEventListener('keyup
   HUNT.flowT-=dt;if(HUNT.flowT<=0){HUNT.flowT=0.3;huntFlow();}
   // wave cleared / you died
   if(!HUNT.dead&&HUNT.foes.length&&HUNT.foes.every(f=>!f.alive)){HUNT.clearT+=dt;if(HUNT.clearT>2.8){HUNT.clearT=0;HUNT.wave++;HUNT.hp=Math.min(100,HUNT.hp+35);huntWave();}else if(HUNT.clearT<dt*1.5){HUD.msg('ROOM CLEAR');}}
+  if(HUNT.lights)for(const l of HUNT.lights){l.userData.f=(l.userData.f||0)-dt;if(l.userData.f<=0){l.userData.f=Math.random()<0.08?0.06:rnd(0.2,1.5);l.intensity=l.userData.b*(Math.random()<0.1?0.15:rnd(0.75,1));}}
   huntHUD();};}
 // ---------- them: notice you, come round corners, swing at you ----------
 {const U=Dummy.prototype.update;Dummy.prototype.update=function(dt){if(!HUNT.on||!HUNT.foes.includes(this))return U.call(this,dt);
