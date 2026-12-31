@@ -5370,7 +5370,7 @@ GFX.dress=function(){// tiles: bevelled edges + chipped corners; table: rounded 
     if(m&&m.color&&m.color.getHex()===0x9aa1a0&&o.geometry.type==='BoxGeometry'){const p=o.geometry.parameters;o.geometry=roundBox(p.width,p.height,p.depth,Math.min(p.width,p.height,p.depth)*0.35);if(!m.userData.w){m.userData.w=1;m.color.setHex(0x4a504e);m.roughness=0.38;wearMat(m,{uBlood:{value:0}},{bare:0xd0d0c8,wear:0.7});}}});
   for(const id in WMESH){const g=WMESH[id];const U={uBlood:{value:0}};g.userData.U=U;const seen=new Set();
     g.traverse(o=>{if(!o.isMesh)return;const gp=o.geometry.parameters;if(o.geometry.type==='CylinderGeometry'&&!o.geometry.attributes.wear){o.geometry=new THREE.CylinderGeometry(gp.radiusTop,gp.radiusBottom,gp.height,Math.max(18,gp.radialSegments),Math.max(2,Math.round(gp.height/0.02)));}if(!o.geometry.attributes.wear)o.geometry=wearAttr(o.geometry);if(!seen.has(o.material)){seen.add(o.material);
-      const rusty=id==='pipe',wood=o.material.color.getHex()===0x4a3222||o.material.color.getHex()===0x2a1a14||o.material.color.getHex()===0x1b1a18;
+      const rusty=id==='pipe',wood=!!o.material.userData.wood||o.material.color.getHex()===0x4a3222||o.material.color.getHex()===0x2a1a14||o.material.color.getHex()===0x1b1a18;
       wearMat(o.material,U,{bare:rusty?0xa9a49a:wood?0x8a6a4a:0xd8d8d2,wear:wood?0.5:1,tipZ:id==='katana'?-0.85:id==='knife'?-0.2:id==='mace'?-0.65:-0.7});}});}};
 // ---- 5. cloth: a PVC strip curtain behind him (verlet cloth, collides with his body, the camera and blood) ----
 const Curtain={N:12,C:3,R:17,W:0.21,L:2.45,top:2.6,z:-1.15,x0:-1.25,
@@ -5515,7 +5515,7 @@ const PA={};
 function makeArms(){const w=new THREE.Group();scene.add(w);const model=THREE.SkeletonUtils.clone(avatarGLTF.scene);w.add(model);
   model.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;
     if(!/Body/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();o.material.side=THREE.DoubleSide;
-    if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.5;o.material.color.setRGB(0.3,0.17,0.11);PA.skin=o.material;PA.skin0=o.material.color.clone();}
+    if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.5;o.material.color.setRGB(0.1,0.05,0.028);PA.skin=o.material;PA.skin0=o.material.color.clone();}
     const g=o.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,idx=g.index,bones=o.skeleton.bones;const ok=new Uint8Array(si.count);
     for(let v=0;v<si.count;v++){let bw=-1,bi=0;for(let k=0;k<4;k++){const x=GC(sw,v,k);if(x>bw){bw=x;bi=GC(si,v,k);}}ok[v]=/^(Left|Right)(ForeArm|Hand)/.test(bones[bi].name.replace(/^mixamorig:?/,''))?1:0;}
     const keep=[];for(let t=0;t<idx.count;t+=3){const a=idx.getX(t),b=idx.getX(t+1),c=idx.getX(t+2);if(ok[a]&&ok[b]&&ok[c])keep.push(a,b,c);}const ng=g.clone();ng.setIndex(keep);o.geometry=ng;});
@@ -6194,7 +6194,7 @@ addEventListener('mousedown',e=>{if(!DK.fine||!started||e.button!==0)return;if(e
 addEventListener('mousemove',e=>{if(!DK.locked)return;const mx=e.movementX||0,my=e.movementY||0;
   if(DK.down){DK.vx=clamp(DK.vx+mx*1.15,2,innerWidth-2);DK.vy=clamp(DK.vy+my*1.15,2,innerHeight-2);onMove(dkEv(DK.vx,DK.vy));}else dkLook(mx,my);},true);
 addEventListener('mouseup',e=>{if(!DK.locked||!DK.down||e.button!==0)return;DK.down=false;onUp(dkEv(DK.vx,DK.vy));DK.vx=innerWidth/2;DK.vy=innerHeight/2;},true);
-addEventListener('keydown',e=>{if(!started||e.repeat)return;const k=e.code.match(/^Digit(\d)$/);if(k){const i=(+k[1]+9)%10;if(WEAPONS[i])setWeapon(WEAPONS[i]);}
+addEventListener('keydown',e=>{if(!started||e.repeat)return;const k=e.code.match(/^Digit(\d)$/);if(k){const i=(+k[1]+9)%10;const LW=window.__unlockedList?__unlockedList():WEAPONS;if(LW[i])setWeapon(LW[i]);}
   if(e.code==='KeyN'&&!window.HUNTON)spawn();});
 // crosshair (captured) and the hint
 {const DO=drawOverlay;drawOverlay=function(rdt){DO(rdt);if(!DK.locked)return;const g=og;const x=DK.down?DK.vx:innerWidth/2,y=DK.down?DK.vy:innerHeight/2;g.save();g.strokeStyle='rgba(255,70,50,0.9)';g.lineWidth=2;
@@ -6275,6 +6275,134 @@ function ggLose(){const d=GG.d;ggEnd();if(!d)return;const gun=W;HUD.msg('DISARME
 {const HP=Dummy.prototype.handPose;Dummy.prototype.handPose=function(dt){if(GG.d===this&&this.NH){for(const sd of ['Left','Right']){const h=this.NH[sd];if(h)h.ggk=1;}}
   const r=HP.call(this,dt);return r;};}
 window.__gg={GG,ggStart,ggWin,ggLose};
+
+// ================= THE BAT + ANIMATED SWINGS =================
+// You start with only a baseball bat. Every hit is one authored swing: wind-up, a fast arc, follow-through, recovery,
+// both hands on the handle. Damage only happens when the animated bat itself reaches his body (segment vs his body
+// capsules, checked every frame of the arc), so what you see is what hits. One hit per swing per body; a miss whiffs.
+WEAPONS.unshift({id:'bat',name:'BAT',icon:'🏏',blunt:1,tap:1.15,swing:2.1,len:0.84,heavy:true});
+WPH.bat={m:1.0,k:520,z:0.5,L:0.84};GRIP.bat={c:[0,0,0],a:[0,0,-1],r:0.0145};LGRIP.bat={o:-0.095,r:0.0155};
+{const wood=new THREE.MeshStandardMaterial({color:0x170b04,roughness:0.45,metalness:0}),tape=new THREE.MeshStandardMaterial({color:0x111112,roughness:0.9}),knobM=null;wood.userData.wood=1;tape.userData.wood=1;
+  // profile from the knob (+z) to the end cap (-z); origin = where the top (right) hand holds it
+  const prof=[[0.0,0.155],[0.024,0.155],[0.026,0.145],[0.016,0.13],[0.0145,0.1],[0.0145,-0.12],[0.017,-0.25],[0.026,-0.42],[0.033,-0.56],[0.035,-0.68],[0.033,-0.705],[0.0,-0.712]];
+  const pts=prof.map(p=>new THREE.Vector2(p[0],-p[1]));const g=new THREE.LatheGeometry(pts,18);g.rotateX(-Math.PI/2);// lathe y -> -z... (rotate so +y becomes -z)
+  const grp=new THREE.Group();const body=new THREE.Mesh(g,wood);grp.add(body);
+  const tg=new THREE.CylinderGeometry(0.0158,0.0158,0.2,14,1,true);tg.rotateX(Math.PI/2);const t=new THREE.Mesh(tg,tape);t.position.z=0.02;grp.add(t);
+  grp.traverse(o=>{if(o.isMesh){o.castShadow=true;o.material.side=THREE.DoubleSide;}});grp.visible=false;camera.add(grp);WMESH.bat=grp;grp.userData.tipL=0.71;}
+// ---------------- the swing library ----------------
+const BAT={cur:null,q:[],idleH:new V3(0.15,-0.27,-0.32),idleD:new V3(0.28,0.82,0.5).normalize(),hand:new V3(0.15,-0.27,-0.32),dir:new V3(0.28,0.82,0.5).normalize(),chain:0,lastT:0,whiff:0};
+const BPLN={fore:[0,1,0],back:[0,-1,0],over:[-1,0,0],upper:[1,0,0],diagR:[-0.6,0.8,0],diagL:[-0.6,-0.8,0]};
+const BANG={fore:[-2.0,1.35],back:[-1.9,1.3],over:[-2.2,1.15],upper:[-1.5,1.25],diagR:[-2.0,1.3],diagL:[-1.9,1.3]};
+function bEase(x){return x<0?0:x>1?1:x*x*(3-2*x);}
+function bSlerpDir(a,b,k){const q=new THREE.Quaternion().setFromUnitVectors(a,b);return a.clone().applyQuaternion(new THREE.Quaternion().slerp(q,k)).normalize();}
+// I: impact point in camera space. Returns a swing object.
+function swAim(S,I){const P=new V3(window.BPX??0.3,window.BPY??-0.5,window.BPZ??-0.3);const toI=I.clone().sub(P);let dist=toI.length();const u=toI.clone().normalize();let lunge=0;if(dist>0.98){lunge=Math.min(0.38,dist-0.98);P.addScaledVector(u,lunge);dist-=lunge;}
+  S.I=I;S.P=P;S.u=u;S.lunge=lunge;S.rh=clamp(dist-0.56,0.16,window.BRH??0.24);if(!S.jab){let n=new V3(...(BPLN[S.type]||BPLN.fore));n.addScaledVector(u,-n.dot(u));if(n.lengthSq()<1e-4)n.set(0,1,0);n.normalize();S.v=new V3().crossVectors(n,u).normalize();}}
+function mkSwing(type,I,pw,o){o=o||{};const big=!!o.big;const P=new V3(window.BPX??0.3,window.BPY??-0.5,window.BPZ??-0.3);const toI=I.clone().sub(P);let dist=toI.length();const u=toI.clone().normalize();
+  let lunge=0;if(dist>0.98){lunge=Math.min(0.38,dist-0.98);P.addScaledVector(u,lunge);dist-=lunge;}const rh=clamp(dist-0.56,0.16,window.BRH??0.24);
+  const S={type,I,pw,big,o,P,u,rh,lunge,t:0,hit:new Set(),contacted:false,slowT:0,
+    tw:(big?0.2:0.12)*(o.quick?0.75:1),th:big?0.06:0.03,ts:big?0.19:0.15,tf:0.14,tr:0.26,start:{h:BAT.hand.clone(),d:BAT.dir.clone()}};
+  if(type==='jab'){S.jab=true;S.ts=0.1;S.tw=0.12;return S;}
+  let n=new V3(...(BPLN[type]||BPLN.fore));n.addScaledVector(u,-n.dot(u));if(n.lengthSq()<1e-4)n.set(0,1,0);n.normalize();S.v=new V3().crossVectors(n,u).normalize();
+  const A=BANG[type]||BANG.fore;S.a0=A[0]*(big?1.08:1);S.a1=A[1];return S;}
+function swPose(S,th){const d=S.u.clone().multiplyScalar(Math.cos(th)).addScaledVector(S.v,Math.sin(th)).normalize();// bat leans back a little at the wind (wrists cocked)
+  const h=S.P.clone().addScaledVector(d,S.rh);return {h,d};}
+// sample the swing at its own time; returns {h,d,phase,angVel}
+function swSample(S){const t=S.t;const T1=S.tw,T2=T1+S.th,T3=T2+S.ts,T4=T3+S.tf,T5=T4+S.tr;
+  if(S.jab){const back={h:S.P.clone().addScaledVector(S.u,0.05).add(new V3(0,0.02,0.06)),d:S.u.clone()};const out={h:S.P.clone().addScaledVector(S.u,Math.max(0.16,S.rh+0.12)),d:S.u.clone()};
+    if(t<T1){const k=bEase(t/T1);return {h:S.start.h.clone().lerp(back.h,k),d:bSlerpDir(S.start.d,back.d,k),phase:'wind'};}
+    if(t<T2)return {...back,phase:'hold'};if(t<T3){const k=Math.pow((t-T2)/S.ts,1.4);return {h:back.h.clone().lerp(out.h,k),d:out.d,phase:'strike'};}
+    if(t<T4)return {...out,phase:'follow'};if(t<T5){const k=bEase((t-T4)/S.tr);return {h:out.h.clone().lerp(BAT.idleH,k),d:bSlerpDir(out.d,BAT.idleD,k),phase:'recover'};}return null;}
+  const w=swPose(S,S.a0),e=swPose(S,S.a1);
+  if(t<T1){const k=bEase(t/T1);return {h:S.start.h.clone().lerp(w.h,k),d:bSlerpDir(S.start.d,w.d,k),phase:'wind'};}
+  if(t<T2)return {h:w.h,d:w.d,phase:'hold'};
+  if(t<T3){const x=(t-T2)/S.ts;const k=x<0.5?2*x*x:1-Math.pow(-2*x+2,2)/2;const th=S.a0+(S.a1*0.55-S.a0)*k;return {...swPose(S,th),phase:'strike',av:(S.a1*0.55-S.a0)/S.ts};}
+  if(t<T4){const k=bEase((t-T3)/S.tf);const th=S.a1*0.55+(S.a1-S.a1*0.55)*Math.sin(k*Math.PI/2);return {...swPose(S,th),phase:'follow'};}
+  if(t<T5){const k=bEase((t-T4)/S.tr);return {h:e.h.clone().lerp(BAT.idleH,k),d:bSlerpDir(e.d,BAT.idleD,k),phase:'recover'};}return null;}
+// segment (bat) vs capsule distance
+function bSegSeg(p1,q1,p2,q2){const d1=q1.clone().sub(p1),d2=q2.clone().sub(p2),r=p1.clone().sub(p2);const a=d1.dot(d1),e=d2.dot(d2),f=d2.dot(r);let s,t;const c=d1.dot(r),b=d1.dot(d2),den=a*e-b*b;
+  s=den>1e-9?clamp((b*f-c*e)/den,0,1):0;t=(b*s+f)/e;if(t<0){t=0;s=clamp(-c/a,0,1);}else if(t>1){t=1;s=clamp((b-c)/a,0,1);}const cp1=p1.clone().addScaledVector(d1,s),cp2=p2.clone().addScaledVector(d2,t);return {dist:cp1.distanceTo(cp2),s,t,p:cp1};}
+function batWorld(){const m=WMESH.bat;m.updateWorldMatrix(true,false);const a=m.localToWorld(new V3(0,0,-0.2)),b=m.localToWorld(new V3(0,0,-0.71));return [a,b];}
+// check the bat against every live body this frame
+function batContacts(S,prevSeg){const [a,b]=batWorld();const out=[];for(const d of dummies){if(S.hit.has(d)||!d.p)continue;if(d.p[J.Spine2].distanceTo(camera.position)>3)continue;let best=null;
+    for(let zi=0;zi<ZONES.length;zi++){const z=ZONES[zi];if(d.piece[z[0]]!==d.piece[z[1]]&&zi>0){}const r=bSegSeg(a,b,d.p[z[0]],d.p[z[1]]);const lim=z[2]+0.035;if(r.dist<lim&&(!best||r.dist-lim<best.pen)){best={zi,z,t:r.t,pen:r.dist-lim,s:r.s,p:r.p};}}
+    if(best)out.push({d,...best});}
+  // tip velocity (world) for the hit direction
+  let vel=null;if(prevSeg){vel=b.clone().sub(prevSeg[1]);}return {hits:out,seg:[a,b],vel};}
+function batStart(S){if(BAT.cur&&BAT.cur.t<BAT.cur.tw+BAT.cur.th+BAT.cur.ts+BAT.cur.tf*0.5){BAT.q.push(S);if(BAT.q.length>3)BAT.q.shift();return;}if(BAT.cur){S.start={h:BAT.hand.clone(),d:BAT.dir.clone()};}BAT.cur=S;whooshLater(S);}
+function whooshLater(S){rlater(S.tw+S.th+S.ts*0.3,()=>{try{whoosh(S.big?2:1.4,true);}catch(e){}});}
+// ---------------- per frame: run the swing, drive both arms and the bat, detect contact ----------------
+{const UA=updArms;updArms=function(dt){UA(dt);if(W.id!=='bat')return;try{
+  let S=BAT.cur;let pose=null;
+  if(S){let sp=1;if(S.slowT>0){S.slowT-=dt;sp=0.18;}S.t+=dt*sp*(S.o.speed||1);if(S.o.h&&S.t<S.tw+S.th&&S.o.h.d&&S.o.h.d.p){try{swAim(S,camPt(S.o.h));}catch(e){}}pose=swSample(S);
+    if(!pose){BAT.cur=null;S=null;}else if(BAT.q.length&&(pose.phase==='follow'||pose.phase==='recover')&&(pose.phase==='recover'||S.t>S.tw+S.th+S.ts+S.tf*0.5)){const N=BAT.q.shift();N.start={h:pose.h.clone(),d:pose.d.clone()};BAT.cur=N;whooshLater(N);S=N;pose=swSample(N);}}
+  if(!pose){const tm=performance.now()/1000;pose={h:BAT.idleH.clone().add(new V3(Math.sin(tm*1.3)*0.006,Math.sin(tm*1.9)*0.008,0)),d:BAT.idleD.clone().applyAxisAngle(new V3(0,0,1),Math.sin(tm*1.1)*0.04)};}
+  BAT.hand.lerp(pose.h,S?1:Math.min(1,dt*10));BAT.dir=S?pose.d.clone():bSlerpDir(BAT.dir,pose.d,Math.min(1,dt*10));
+  if(S&&S.lunge&&pose.phase!=='recover')CAM.lunge=Math.max(CAM.lunge,Math.min(1,S.lunge*3));
+  // right hand to the pose, bat along the pose direction, left hand below it on the handle
+  const A=arms[1],L=arms[0];A.st=null;L.st=null;A.pos.copy(BAT.hand);solveArm(A,SH[1],A.pos);
+  const lo=LGRIP.bat.o;const lp=BAT.hand.clone().addScaledVector(BAT.dir,lo).add(L.gfix||new V3());L.pos.copy(lp);solveArm(L,SH[0],L.pos);poseArms();placeWeapon();placeCuffs();
+  // a motion trail off the bat's barrel while it's moving fast
+  if(S&&(pose.phase==='strike'||pose.phase==='follow')){const [a,b]=batWorld();const s=b.clone().project(camera);const x=(s.x+1)/2*innerWidth,y=(1-s.y)/2*innerHeight;if(BAT.tr&&s.z<1)trails.push({x,y,px:BAT.tr[0],py:BAT.tr[1],t:performance.now(),big:1});BAT.tr=s.z<1?[x,y]:null;}else BAT.tr=null;
+  // contact
+  if(S&&pose.phase==='strike'||S&&pose.phase==='follow'&&S.t<S.tw+S.th+S.ts+S.tf*0.4){const C=batContacts(S,BAT.prevSeg);
+    for(const c of C.hits){S.hit.add(c.d);S.contacted=true;const h={zi:c.zi,z:c.z,t:c.t,d:c.d,dir:(C.vel&&C.vel.lengthSq()>1e-8?C.vel.clone().normalize():c.p.clone().sub(camera.position).normalize())};
+      const dir=h.dir.clone().multiplyScalar(0.85).add(c.p.clone().sub(camera.position).normalize().multiplyScalar(0.3)).normalize();
+      const pw=S.pw*(S.big?1.35:1);try{contact(h,dir,pw,'blunt',{move:S.o.name||'SWING',sdir:h.dir.clone(),unblockable:!!S.o.combo});}catch(e){console.error(e);}
+      S.slowT=S.big?0.07:0.045;hitstop(S.big?0.08:0.05);CAM.shake=Math.max(CAM.shake,S.big?0.75:0.4);if(S.o.onHit)try{S.o.onHit(c.d,h);}catch(e){}}
+    BAT.prevSeg=C.seg;}else BAT.prevSeg=null;
+  if(S&&!S.contacted&&!S.whiffed&&pose.phase==='recover'){S.whiffed=true;if(!S.o.combo)HUD.sub('WHIFF');}
+  }catch(e){if(!BAT.err){BAT.err=1;console.error('bat',e);}}};}
+// the bat's orientation comes from the swing, not from the forearm; the handle then sits in the fist
+{const PW=placeWeapon;placeWeapon=function(){PW();if(W.id!=='bat')return;const m=WMESH.bat;if(!m)return;try{
+  m.quaternion.setFromUnitVectors(new V3(0,0,-1),BAT.dir);const A=arms[1];let h=handGrip(A.nm);alignHand(A.nm,h.k,BAT.dir.clone(),2.6);h=handGrip(A.nm);m.position.copy(h.c);m.updateMatrix();
+  const L=arms[0];let g=handGrip(L.nm);alignHand(L.nm,g.k,BAT.dir.clone(),2.6);g=handGrip(L.nm);const want=m.position.clone().addScaledVector(BAT.dir,LGRIP.bat.o);L.gfix=(L.gfix||new V3()).addScaledVector(want.sub(g.c),0.4);if(L.gfix.length()>0.1)L.gfix.setLength(0.1);
+  }catch(e){}};}
+// ---------------- input → swings ----------------
+function camPt(h){return toCam(zonePoint(h,new V3()));}
+function tapSwing(h){const now=performance.now()/1000;if(now-BAT.lastT<0.9)BAT.chain++;else BAT.chain=0;BAT.lastT=now;const zn=h.z[3];
+  let type=BAT.chain%2?'back':'fore';let big=false;if(BAT.chain%3===2){type='over';big=true;}if(/shin|thigh/.test(zn))type=BAT.chain%2?'back':'fore';
+  batStart(mkSwing(type,camPt(h),W.tap*(big?1.5:1),{h,big,name:type==='over'?'OVERHEAD':BAT.chain%2?'BACKHAND':'FOREHAND'}));}
+function swipeSwing(p){const P=p.path;if(!P||P.length<2)return false;const hs=[];for(let i=0;i<P.length;i+=2){const h=pickBody(P[i][0],P[i][1]);if(h){hs.push(h);break;}}if(!hs.length)return false;
+  const dx=P[P.length-1][0]-P[0][0],dy=P[P.length-1][1]-P[0][1];let type;const ax=Math.abs(dx),ay=Math.abs(dy);
+  if(ax>ay*1.3)type=dx<0?'fore':'back';else if(ay>ax*1.3)type=dy>0?'over':'upper';else type=dy>0?(dx<0?'diagR':'diagL'):'upper';
+  let q=p.Q;if(q==null){try{q=swingQuality(p,p.vmax||1.5);}catch(e){q=0.5;}}const pw=(0.45+1.6*Math.pow(q,1.1))*W.swing*0.62;
+  try{rateSwing(q,p.windup);}catch(e){}batStart(mkSwing(type,camPt(hs[0]),pw,{h:hs[0],name:type.toUpperCase(),big:q>0.75}));return true;}
+// taps: the existing strike() becomes a swing for the bat
+{const ST=strike;strike=function(h,pw,force,mv){if(W.id!=='bat'||!h||!h.d)return ST.apply(this,arguments);tapSwing(h);};}
+// a plain swipe (not a combo) on release becomes one swing in the swipe's direction
+{const CF=cxFlush;cxFlush=function(q){if(W.id==='bat'&&BAT.lastP){const p=BAT.lastP;BAT.lastP=null;if(swipeSwing(p))return;}return CF(q);};}
+{const OU=onUp;onUp=function(e){if(!MOVES.bat)MOVES.bat=[{n:'SWING',pw:1}];const p=PTR.get(e.pointerId);if(W.id==='bat'&&p&&p.mode==='swipe')BAT.lastP=p;const r=OU.call(this,e);
+  // swipes that crossed him without queuing hits (too slow) still swing on release
+  if(W.id==='bat'&&p&&p.mode==='swipe'&&BAT.lastP===p&&!SEQ.on&&!(p.q&&p.q.length)){BAT.lastP=null;swipeSwing(p);}return r;};}
+// ---------------- drawn combos: sequences of full swings ----------------
+const BCOMBO={FLURRY:['fore','back','fore','back','over!'],WHIRLWIND:['fore','back','fore!'],CLEAVE:['over!'],LAUNCHER:['upper!'],'X-CUT':['diagR','diagL!'],DRILL:['jab','jab','jab','jab!'],
+  INFINITY:['fore','back','fore','back!'],TRINITY:['over','fore@shin','upper!'],'RISING V':['fore@gut','upper!'],PEAK:['upper','over!'],'HOOK SWEEP':['fore@head','back@shin!'],'BODY HOOK':['fore@gut','fore@gut!'],
+  'THROAT LINE':['fore@neck!'],CLOTHESLINE:['fore@neck!'],'LEG SWEEP':['fore@shin','over!']};
+function batCombo(g,T){SEQ.on=true;SEQ.cine=1;CSLOW=1;$('vig').style.opacity=0.35;CHAIN.n=0;CX.busy=true;BAT.q.length=0;BAT.cur=null;
+  const list=BCOMBO[g.type]||['fore','back','over!'];let n=list.length;if(g.type==='FLURRY'&&g.n)n=clamp(g.n+1,3,6);if(g.type==='DRILL'&&g.n)n=clamp(g.n,3,6);
+  const pw0=clamp(g.spd/2.2,0.8,1.8)*(g.size?clamp(0.8+g.size*0.4,0.85,1.25):1);let t=0;
+  T.forEach((tg,ti)=>{const o=tg.d;if(ti>0)cxDash(o,t);
+    rlater(t+(ti>0?0.16:0),()=>{for(let k=0;k<n;k++){let s=list[Math.min(k,list.length-1)];if(g.type==='FLURRY'||g.type==='DRILL')s=(k===n-1)?(g.type==='DRILL'?'jab!':'over!'):list[k%(list.length-1)];
+        const big=s.endsWith('!');s=s.replace('!','');let zn=null;if(s.includes('@')){[s,zn]=s.split('@');}
+        const h=pickZone(o,zn||(s==='over'||s==='upper'||s==='fore'&&k%2===0?'head':s==='jab'?'gut':'chest'))||pickZone(o,'chest');if(!h)continue;
+        const last=k===n-1;batStart(mkSwing(s,camPt(h),W.swing*0.62*pw0*(big?1.6:1)*(last?1.2:1),{h,big,combo:true,quick:k>0,name:g.type,onHit:last?(d)=>{if(T.length>1&&d.alive){d.fin=1;d.die('combo',true);}}:null}));}});
+    t+=n*0.36+0.35;});
+  HUD.msg(g.type+(T.length>1?'  x'+T.length:''));
+  rlater(t+0.5,()=>{SEQ.on=false;SEQ.cine=0;CX.busy=false;$('vig').style.opacity=0;TS=slowmo?0.35:1;const k=T.filter(x=>!x.d.alive).length;if(k>1){HUD.msg(k===2?'DOUBLE KILL':k===3?'TRIPLE KILL':k+' KILLS');CAM.shake=0.6;}});}
+{const CR=cxRun;cxRun=function(g,p,T){if(W.id==='bat')return batCombo(g,T);return CR(g,p,T);};}
+{const SR=()=>SEQ.run;let wrapped=false;const ensure=()=>{if(wrapped)return;wrapped=true;const R0=SEQ.run.bind(SEQ);SEQ.run=function(g,p){if(W.id==='bat'){const T=[{d:D,dist:D?D.p[J.Spine2].distanceTo(camera.position):1,hs:g.hs||[]}];if(D)return batCombo(g,T);return;}return R0(g,p);};};
+  const G0=gesture;gesture=function(p){ensure();return G0(p);};}
+// ---------------- start with only the bat; more weapons unlock as you kill ----------------
+const UNL={order:['bat','fists','knife','pipe','katana','axe','pistol','shotgun','mace','spear'],n:1};
+try{UNL.n=Math.max(1,+(localStorage.getItem('sparring_unl')||1));}catch(e){}
+function unlocked(){return WEAPONS.filter(w=>UNL.order.indexOf(w.id)>=0&&UNL.order.indexOf(w.id)<UNL.n).sort((a,b)=>UNL.order.indexOf(a.id)-UNL.order.indexOf(b.id));}
+window.__unlockedList=unlocked;
+{let lastK=0;setInterval(()=>{try{if(typeof kills==='undefined')return;if(kills>lastK){lastK=kills;const want=1+Math.floor(kills/3);if(want>UNL.n&&UNL.n<UNL.order.length){UNL.n=Math.min(UNL.order.length,want);try{localStorage.setItem('sparring_unl',UNL.n);}catch(e){}
+  const w=WEAPONS.find(x=>x.id===UNL.order[UNL.n-1]);HUD.msg('UNLOCKED: '+(w?w.name:''));HUD.bar();}}}catch(e){}},500);}
+W=WEAPONS[0];
+window.__bat={BAT,mkSwing,batStart,tapSwing,swipeSwing,UNL};
+WMESH.bat.visible=true;
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
@@ -6452,7 +6580,7 @@ function updArms(dt){if(typeof WP!=='undefined')WP.dt=dt;CAM.lunge=Math.max(0,CA
   for(let i=0;i<2;i++){SH[i].copy(PA.sh[i]).add(PA.off);solveArm(arms[i],SH[i],arms[i].pos);}poseArms();placeWeapon();placeCuffs();}
 // rolled-up shirt sleeves over your forearms (the arm mesh stops just past the elbow, inside the cuff)
 const CUFF=(()=>{const pts=[[0.0,0],[0.047,0.004],[0.053,0.03],[0.05,0.09],[0.046,0.118],[0.054,0.126],[0.055,0.138],[0.047,0.146]].map(p=>new THREE.Vector2(p[0],p[1]));
-  const g=new THREE.LatheGeometry(pts,20);const m=new THREE.MeshStandardMaterial({color:0x22262a,roughness:0.92,metalness:0,side:THREE.DoubleSide});return [0,1].map(()=>{const c=new THREE.Mesh(g,m);c.frustumCulled=false;scene.add(c);return c;});})();
+  const g=new THREE.LatheGeometry(pts,20);const m=new THREE.MeshStandardMaterial({color:0x0b0c0d,roughness:0.95,metalness:0,side:THREE.DoubleSide});return [0,1].map(()=>{const c=new THREE.Mesh(g,m);c.frustumCulled=false;scene.add(c);return c;});})();
 function placeCuffs(){for(let i=0;i<2;i++){const A=arms[i];const fb=PA.rig.bones[A.nm+'ForeArm'],hb=PA.rig.bones[A.nm+'Hand'];if(!fb||!hb)continue;const e=fb.getWorldPosition(new V3()),w=hb.getWorldPosition(new V3());const d=w.clone().sub(e);const L=d.length();d.normalize();
   const c=CUFF[i];c.position.copy(e).addScaledVector(d,-0.012);c.quaternion.setFromUnitVectors(new V3(0,1,0),d);c.scale.set(1,L/0.25,1);}}
 
@@ -6571,7 +6699,7 @@ function drawBlood(g,rdt){for(let i=SPL.length-1;i>=0;i--){const s=SPL[i];s.t+=r
 // ---------- HUD ----------
 let msgT=0,subT=0;
 const HUD={chain(n,name){$('sub').textContent='x'+n+'  '+name;$('sub').style.opacity=1;$('sub').style.transform='scale(1.35)';setTimeout(()=>$('sub').style.transform='scale(1)',90);subT=0.9;},msg(s){$('msg').textContent=s;$('msg').style.opacity=1;msgT=1.6;},sub(s){$('sub').textContent=s;$('sub').style.opacity=1;subT=1.8;},
-  bar(){const b=$('bar');b.innerHTML='';for(const w of WEAPONS){const e=document.createElement('div');e.className='b'+(w===W?' on':'');e.innerHTML='<i>'+w.icon+'</i>'+w.name;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();audio();setWeapon(w);});b.appendChild(e);}},
+  bar(){const b=$('bar');b.innerHTML='';for(const w of (window.__unlockedList?__unlockedList():WEAPONS)){const e=document.createElement('div');e.className='b'+(w===W?' on':'');e.innerHTML='<i>'+w.icon+'</i>'+w.name;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();audio();setWeapon(w);});b.appendChild(e);}},
   stat(){if(!D)return;const d=D;const br=Object.keys(d.broken).map(k=>k.replace('Left','L ').replace('Right','R ').toUpperCase());const cut=d.cuts.map(c=>JN[c.R].replace('Left','L ').replace('Right','R ').replace('ForeArm','FOREARM').replace('UpLeg','LEG').replace('Leg','SHIN').toUpperCase());
     $('stat').textContent=(d.alive?(d.conscious?(d.fallen?'DOWN':'STANDING'):'UNCONSCIOUS'):'DEAD')+' · BLOOD '+Math.max(0,Math.round(d.blood*100))+'%'+(br.length?' · BROKEN: '+br.join(', '):'')+(cut.length?' · CUT: '+cut.join(', '):'');
 }};
