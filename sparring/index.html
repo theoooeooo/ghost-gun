@@ -4337,7 +4337,7 @@ const RADII=[.13,.13,.14,.07,.1,.09,.07,.05,.045,.07,.05,.045,.09,.07,.05,.035,.
 const SELFC=(()=>{const L=[],lim=['LeftForeArm','LeftHand','RightForeArm','RightHand','LeftLeg','LeftFoot','RightLeg','RightFoot'],tor=['Hips','Spine','Spine2'];
   for(const a of lim)for(const b of tor){if(/Leg|Foot/.test(a)&&b==='Hips')continue;L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.92]);}
   for(const [a,b] of [['LeftHand','RightHand'],['LeftForeArm','RightForeArm'],['LeftLeg','RightLeg'],['LeftFoot','RightFoot'],['LeftHand','Head'],['RightHand','Head'],['LeftForeArm','Head'],['RightForeArm','Head'],['LeftHand','LeftLeg'],['RightHand','RightLeg']])L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.9]);return L;})();
-const DAMPB=JN.map(n=>/^(Hips|Spine|Spine2)$/.test(n)?0.984:/Neck/.test(n)?0.986:/Head/.test(n)?0.99:/Hand|Foot|Toe/.test(n)?0.993:0.991);
+const DAMPB=JN.map(n=>/^(Hips|Spine|Spine2)$/.test(n)?0.984:/Neck/.test(n)?0.978:/Head/.test(n)?0.975:/Hand|Foot|Toe/.test(n)?0.993:0.991);
 const MASS=[12,10,12,2,4,1,2.5,1.5,.6,2.5,1.5,.6,8,4,1,.3,8,4,1,.3];
 // how hard each joint is held to the pose while he has muscle
 const DW={Hips:1,Spine:1,Spine2:1,Neck:0.8,Head:0.65,HeadTop_End:0.6,LeftArm:0.7,RightArm:0.7,LeftForeArm:0.45,RightForeArm:0.45,LeftHand:0.35,RightHand:0.35,LeftUpLeg:1,RightUpLeg:1,LeftLeg:1,RightLeg:1,LeftFoot:1,RightFoot:1,LeftToeBase:1,RightToeBase:1};
@@ -4435,9 +4435,9 @@ class Dummy{
   buildC(){this.C=[];const P=this.p;const L=(a,b,mn,mx,k)=>{const r=P[J[a]].distanceTo(P[J[b]]);this.C.push([J[a],J[b],r*(mn==null?1:mn),r*(mx==null?1:mx),k||1,a+'-'+b]);};
     const rigid=(arr,k)=>{for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++)L(arr[i],arr[j],null,null,k);};
     rigid(['Hips','LeftUpLeg','RightUpLeg','Spine']);rigid(['Spine2','LeftArm','RightArm','Neck']);
-    L('Spine','Spine2');L('Hips','Spine2',0.88,1.02);L('Spine','Neck',0.9,1.02);
+    L('Spine','Spine2');L('Hips','Spine2',0.92,1.01);L('Spine','Neck',0.93,1.01);
     L('LeftArm','LeftUpLeg',0.8,1.04,0.5);L('RightArm','RightUpLeg',0.8,1.04,0.5);L('LeftArm','RightUpLeg',0.85,1.04,0.5);L('RightArm','LeftUpLeg',0.85,1.04,0.5);
-    L('Neck','Head');L('Head','HeadTop_End');L('Neck','HeadTop_End',0.92,1);L('Spine2','Head',0.75,1.03);L('LeftArm','Head',0.6,1.3,0.5);L('RightArm','Head',0.6,1.3,0.5);
+    L('Neck','Head');L('Head','HeadTop_End');L('Neck','HeadTop_End',0.97,1);L('Spine2','Head',0.88,1.01);L('LeftArm','Head',0.8,1.12,0.8);L('RightArm','Head',0.8,1.12,0.8);
     for(const s of ['Left','Right']){L(s+'Arm',s+'ForeArm');L(s+'ForeArm',s+'Hand');L(s+'Arm',s+'Hand',0.35,1);
       L(s+'UpLeg',s+'Leg');L(s+'Leg',s+'Foot');L(s+'Foot',s+'ToeBase');L(s+'Leg',s+'ToeBase');L(s+'UpLeg',s+'Foot',0.45,1);L('Spine',s+'Leg',0.55,1.6,0.5);}
     L('LeftLeg','RightLeg',0.25,9,0.6);L('LeftFoot','RightFoot',0.2,9,0.6);
@@ -4705,7 +4705,7 @@ const PDB=(()=>{const L=[];const b=(id,ch,pv,par,frame,g)=>L.push({id,ch:ch.map(
   return L;})();
 const PDI={};PDB.forEach((b,i)=>PDI[b.id]=i);
 // soft anatomical limits: bone direction vs a neutral direction in the parent frame (x = his left, y = up, z = forward), max angle
-const LIMITS=[['N','chest',J.Neck,J.HeadTop_End,[0,1,0.18],0.9,'Neck'],['W','pel',J.Spine,J.Neck,[0,1,0.22],0.75,null],
+const LIMITS=[['N','chest',J.Neck,J.HeadTop_End,[0,1,0.3],0.6,'Neck'],['W','pel',J.Spine,J.Neck,[0,1,0.25],0.6,null],
   ['LT','pel',J.LeftUpLeg,J.LeftLeg,[0.15,-0.7,0.7],1.4,null],['RT','pel',J.RightUpLeg,J.RightLeg,[-0.15,-0.7,0.7],1.4,null],
   ['LU','chest',J.LeftArm,J.LeftForeArm,[0.55,-0.35,0.6],1.95,null],['RU','chest',J.RightArm,J.RightForeArm,[-0.55,-0.35,0.6],1.95,null]].map(l=>({...l,n:new V3(...l[4]).normalize()}));
 const _ab=new V3(),_bb=new V3(),_cb=new V3(),_mb=new THREE.Matrix4(),_qa=new Q(),_qb=new Q(),_d1=new V3(),_d2=new V3(),_e=new V3();
@@ -4732,7 +4732,7 @@ Object.assign(Dummy.prototype,{
       o.copy(p);p.x+=vx;p.y+=vy-9.8*h*h;p.z+=vz;}
     // 2. joint motors
     let tone=this.mus;if(this.fallen&&!this.rise)tone=this.alive&&this.conscious?Math.min(tone,PDCFG.lyingTone):0;if(this.rise)tone*=PDCFG.riseTone;
-    if(!this.alive)tone=0;const toneD=this.alive?1:Math.max(0,this.deadTone||0);tone=Math.max(tone,toneD*0.6);
+    if(!this.alive)tone=0;const toneD=this.alive?1:Math.max(0.2,this.deadTone||0);tone=Math.max(tone,toneD*0.6);
     if(tone>0.002&&this.piece[J.Hips]===main&&this.piece[J.Spine2]===main){const F=this.frames();
       for(let bi=0;bi<PDB.length;bi++){const b=PDB[bi];if(this.piece[b.pv]!==main)continue;let s=this.str[bi]*tone;if(this.limp&&this.limp[b.ch[0]])s*=0.05;
         if(this.crumple>0&&/T|S|P/.test(b.id[1]))s*=0.08;if(this.atk&&(b.id==='RU'||b.id==='RF'))s*=2.5;if(s<0.002)continue;
@@ -4767,7 +4767,7 @@ Object.assign(Dummy.prototype,{
         a.x+=dx*f*wa;a.y+=dy*f*wa;a.z+=dz*f*wa;b.x-=dx*f*wb;b.y-=dy*f*wb;b.z-=dz*f*wb;}
       if(this.piece[J.LeftUpLeg]===this.piece[J.RightUpLeg]&&this.piece[J.LeftUpLeg]===this.piece[J.Spine]){const fx=_v.subVectors(P[J.LeftUpLeg],P[J.RightUpLeg]),up=_v2.subVectors(P[J.Spine],P[J.Hips]);const fwd=_v3.crossVectors(fx,up).normalize();
         for(const s of ['Left','Right']){if(this.broken[s+'Knee'])continue;const hp=P[J[s+'UpLeg']],kn=P[J[s+'Leg']],ft=P[J[s+'Foot']];if(this.piece[J[s+'Foot']]!==this.piece[J[s+'UpLeg']])continue;const mx=(hp.x+ft.x)/2,my=(hp.y+ft.y)/2,mz=(hp.z+ft.z)/2;const d=(kn.x-mx)*fwd.x+(kn.y-my)*fwd.y+(kn.z-mz)*fwd.z;if(d<0.02)kn.addScaledVector(fwd,(0.02-d)*0.5);}}
-      if(it>5){this.anatomy(P);if(it%2===0)this.softLimits(P);}
+      if(it>4){this.anatomy(P);this.softLimits(P);}
       for(let i=0;i<N;i++){const p=P[i],r=this.rad[i];
         if(p.y<r){p.y=r;const o=O[i];const fr=FRIC[i]||0.5;o.x+=(p.x-o.x)*fr;o.z+=(p.z-o.z)*fr;if(o.y<p.y-0.02)o.y=p.y-(p.y-o.y)*0.3;}
         for(const B of BOXES){if(p.x>B.min.x-r&&p.x<B.max.x+r&&p.y>B.min.y-r&&p.y<B.max.y+r&&p.z>B.min.z-r&&p.z<B.max.z+r){
@@ -4782,7 +4782,7 @@ Object.assign(Dummy.prototype,{
     for(const L of LIMITS){const a=L[2],b=L[3];if(pc[a]!==m||pc[b]!==m)continue;let max=L[5];if(L[6]&&this.broken[L[6]])max*=1.8;
       const n=_d1.copy(L.n).applyQuaternion(L[1]==='pel'?Fp:Fc);const d=_d2.subVectors(P[b],P[a]);const len=d.length();if(len<1e-5)continue;d.divideScalar(len);
       const ang=Math.acos(clamp(d.dot(n),-1,1));if(ang<=max)continue;const axis=_e.crossVectors(n,d);if(axis.lengthSq()<1e-8)continue;axis.normalize();
-      const lim=n.clone().applyAxisAngle(axis,max+(ang-max)*0.7);const want=lim.multiplyScalar(len).add(P[a]);const wa=this.im[a],wb=this.im[b];
+      const lim=n.clone().applyAxisAngle(axis,max+(ang-max)*0.25);const want=lim.multiplyScalar(len).add(P[a]);const wa=this.im[a],wb=this.im[b];
       const dx=want.x-P[b].x,dy=want.y-P[b].y,dz=want.z-P[b].z;const s=wb/(wa+wb);P[b].x+=dx*s;P[b].y+=dy*s;P[b].z+=dz*s;P[a].x-=dx*(1-s)*0.5;P[a].y-=dy*(1-s)*0.5;P[a].z-=dz*(1-s)*0.5;}},
   impulse(i,v){const k=this.im[i];this.o[i].addScaledVector(v,-k/120);this.hitStr(i,v.length()*k*0.4);},
   addVel(i,v){this.o[i].addScaledVector(v,-1/120);if(this.alive)this.hitStr(i,v.length());},
@@ -5697,8 +5697,11 @@ window.__fire=(x,y)=>fireGun(x,y);
 {const DI=Dummy.prototype.die;Dummy.prototype.die=function(){const a=this.alive;const r=DI.apply(this,arguments);if(a&&!this.alive){this.twitch=Math.min(this.twitch||0,2)*0.5;this._deadT=0;
     // knees give and the body tips away from you, so nobody dies standing
     const aw=new V3(this.root.x-camera.position.x,0,this.root.z-camera.position.z).normalize();const sd=new V3(-aw.z,0,aw.x).multiplyScalar(rnd(-0.6,0.6));
-    for(const [j,k] of [[J.Head,1.4],[J.Neck,1.2],[J.Spine2,1.0],[J.Spine,0.7]])this.o[j].addScaledVector(aw.clone().add(sd),-k/120);
-    for(const n of ['LeftLeg','RightLeg'])if(J[n]!=null)this.o[J[n]].addScaledVector(aw,0.6/120).y+=0.4/120;}return r;};}
+    // the legs go first: hips drop, knees fold forward, the trunk follows over them
+    const fw=aw.clone().negate();for(const [j,k] of [[J.Hips,1.6],[J.Spine,1.4],[J.Spine2,1.1],[J.Neck,0.9],[J.Head,0.8]])this.o[j].y+=k/120;
+    for(const [j,k] of [[J.Spine2,0.5],[J.Neck,0.7],[J.Head,0.8]])this.o[j].addScaledVector(aw.clone().add(sd),-k/120);
+    for(const n of ['LeftLeg','RightLeg'])if(J[n]!=null){this.o[J[n]].addScaledVector(fw,-1.4/120);this.o[J[n]].y+=0.5/120;}
+    this.crumple=Math.max(this.crumple||0,0.8);}return r;};}
 
 // ---------- head shots tear the head open where the pellets land, instead of deleting it ----------
 function headBlast(d,hs,dir,power){const h0=hs[0],z=h0.z;const hc=d.p[J.Head].clone().lerp(d.p[J.HeadTop_End],0.42);const R=0.095;
@@ -5828,6 +5831,49 @@ addEventListener('keydown',e=>{HUNT.keys[e.code]=true;});addEventListener('keyup
 // NEW DUMMY in a hunt restarts the wave
 {const SP=spawn;spawn=function(){if(HUNT.on)return;return SP.apply(this,arguments);};}
 window.__hunt=HUNT;window.__huntEnter=()=>huntEnter();
+
+// ---------- real grips: the handle sits inside the closed fist, fingers wrap it, the wrist turns to the weapon ----------
+// c = grip centre in the weapon's own space, a = handle direction (pinky -> index), r = handle radius
+const GRIP={knife:{c:[0,0,0.005],a:[0,0,-1],r:0.015},katana:{c:[0,0,0.0],a:[0,0,-1],r:0.016},pipe:{c:[0,0,0.02],a:[0,0,-1],r:0.019},mace:{c:[0,0,0.02],a:[0,0,-1],r:0.017},
+  spear:{c:[0,0,0.0],a:[0,0,-1],r:0.0125},axe:{c:[0,0,0.04],a:[0,0,-1],r:0.017},pistol:{c:[0,-0.04,0.014],a:[0,0.97,-0.25],b:[0.6,0,-0.8],r:0.017},shotgun:{c:[0,-0.022,0.07],a:[0,0.85,-0.53],b:[0.6,0,-0.8],r:0.017}};
+// where the other hand goes, along the weapon from its origin (+ = toward the tip/muzzle), and that handle's radius
+const LGRIP={katana:{o:0.11,r:0.016},shotgun:{o:0.3,r:0.019},spear:{o:0.42,r:0.0125},axe:{o:0.2,r:0.017}};
+const _gq=new THREE.Quaternion(),_gq2=new THREE.Quaternion(),_gq3=new THREE.Quaternion();
+function circum(a,b,c){const ab=new V3().subVectors(b,a),ac=new V3().subVectors(c,a);const n=new V3().crossVectors(ab,ac);const d=2*n.lengthSq();if(d<1e-12)return a.clone().add(c).multiplyScalar(0.5);
+  const t1=new V3().crossVectors(n,ab).multiplyScalar(ac.lengthSq()),t2=new V3().crossVectors(ac,n).multiplyScalar(ab.lengthSq());return a.clone().add(t1.add(t2).divideScalar(d));}
+// the fist's channel: centre and direction of the hole the fingers make, in camera space
+function handGrip(nm){const P=n=>_cp(nm+'Hand'+n);const I1=P('Index1'),K1=P('Pinky1'),M1=P('Middle1'),M2=P('Middle2'),M4=P('Middle4');
+  const k=I1.clone().sub(K1).normalize();const c=circum(M1,M2,M4);const r=c.distanceTo(M1);const kn=I1.clone().add(K1).multiplyScalar(0.5);
+  // the hole runs between the knuckle line and the palm: slide the centre to the middle of the four fingers along k
+  const mid=I1.clone().add(K1).multiplyScalar(0.5);c.addScaledVector(k,mid.clone().sub(c).dot(k));const b=kn.sub(c);b.addScaledVector(k,-b.dot(k)).normalize();return {c,k,r,b};}
+// pick the finger curl that closes the hand onto a handle of radius r (once per weapon)
+function calibCurl(A,r){const save=A.curl;let best=1,be=1e9;for(let cu=0.5;cu<=1.9;cu+=0.1){A.curl=cu;poseArms();const g=handGrip(A.nm);const e=Math.abs(g.r-(r+0.011));if(e<be){be=e;best=cu;}}A.curl=save;return best;}
+// turn the hand bone (about the wrist) so its channel lines up with a direction, within what a wrist can do
+function alignHand(nm,kNow,kWant,maxA){const hb=PA.rig.bones[nm+'Hand'];if(!hb)return;_gq.setFromUnitVectors(kNow,kWant);const ang=2*Math.acos(Math.min(1,Math.abs(_gq.w)));if(ang>maxA)_gq.slerp(_gq2.identity(),1-maxA/ang);
+  const camQ=camera.getWorldQuaternion(_gq3);const qW=camQ.clone().multiply(_gq).multiply(camQ.clone().invert());const bw=hb.getWorldQuaternion(new THREE.Quaternion()),pw=hb.parent.getWorldQuaternion(new THREE.Quaternion());
+  hb.quaternion.copy(pw.invert().multiply(qW).multiply(bw));hb.updateMatrixWorld(true);}
+function basisQ2(k,b){const x=k.clone().normalize(),y=b.clone().addScaledVector(x,-b.dot(x)).normalize(),z=new V3().crossVectors(x,y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));}
+function alignHandFrame(nm,h,k1,b1){const hb=PA.rig.bones[nm+'Hand'];if(!hb)return;const q=basisQ2(k1,b1).multiply(basisQ2(h.k,h.b).invert());
+  const camQ=camera.getWorldQuaternion(_gq3);const qW=camQ.clone().multiply(q).multiply(camQ.clone().invert());const bw=hb.getWorldQuaternion(new THREE.Quaternion()),pw=hb.parent.getWorldQuaternion(new THREE.Quaternion());
+  hb.quaternion.copy(pw.invert().multiply(qW).multiply(bw));hb.updateMatrixWorld(true);}
+{const PWg=placeWeapon;placeWeapon=function(){PWg();const m=WMESH[W.id];const G=GRIP[W.id];const A=arms[1],L=arms[0];if(!m||!G||!m.visible&&!window.__TEST)return;
+  try{
+  if(A.gw!==W.id){A.gw=W.id;A.gc=calibCurl(A,G.r);const LG=LGRIP[W.id];L.gc=LG?calibCurl(L,LG.r):null;L.gfix=new V3();A.curl=A.gc;poseArms();}
+  m.updateMatrix();const ga=new V3(...G.a).normalize().applyQuaternion(m.quaternion);
+  // right hand: turn the wrist toward the handle, then the handle sits in the fist exactly
+  let h=handGrip(A.nm);
+  if(G.b){// guns: the gun keeps its aim; the hand wraps the grip, palm behind it, knuckles to the front
+    alignHandFrame(A.nm,h,ga,new V3(...G.b).applyQuaternion(m.quaternion));h=handGrip(A.nm);}
+  else{alignHand(A.nm,h.k,ga,1.35);h=handGrip(A.nm);_gq.setFromUnitVectors(ga,h.k);m.quaternion.premultiply(_gq);}
+  const cOff=new V3(...G.c).applyQuaternion(m.quaternion);m.position.copy(h.c).sub(cOff);m.updateMatrix();m.userData.gripK=h.k.clone();
+  // support hand on two-handed weapons: same, and nudge its arm so the fist closes on the handle next frame
+  const LG=LGRIP[W.id];if(LG&&!L.grab&&!L.st){const ax=new V3(0,0,-1).applyQuaternion(m.quaternion);let g=handGrip(L.nm);alignHand(L.nm,g.k,ax,1.4);g=handGrip(L.nm);
+    const on=m.position.clone().addScaledVector(ax,ax.dot(g.c.clone().sub(m.position)));const err=on.sub(g.c);const along=m.position.clone().addScaledVector(ax,LG.o).sub(g.c);const e2=err.addScaledVector(ax,along.dot(ax)*0.5);
+    L.gfix=(L.gfix||new V3()).addScaledVector(e2,0.45);if(L.gfix.length()>0.12)L.gfix.setLength(0.12);}
+  else if(L.gfix)L.gfix.multiplyScalar(0.8);
+  }catch(e){console.error(e);}};}
+window.__hg=handGrip;window.__GR=GRIP;
+window.__cpp=n=>_cp(n);
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
@@ -5980,9 +6026,9 @@ function swingTo(p,x,y){const A=arms[1];const nd=new THREE.Vector2(x/innerWidth*
   A.cock=clamp((A.cock||0)+(away>2?0.25:away<-2?-0.5:0),0,1);A.away=away;
   const reach=(PA.L1+PA.L2)*(W.id==='fists'?0.95:0.78)*(1-0.3*A.cock);A.follow=S.clone().addScaledVector(dv,reach).add(new V3(0,0.07*A.cock,0.1*A.cock));A.aimPt=A.cock>0.3?P.clone().add(new V3(0,0.6*A.cock,0.5*A.cock)):P;A.followT=0.25;}
 function updArms(dt){if(typeof WP!=='undefined')WP.dt=dt;CAM.lunge=Math.max(0,CAM.lunge-dt*3);
-  for(let i=0;i<2;i++){const A=arms[i];let T=(W.id==='fists'||i===0)&&(D&&D.alive&&!D.fallen)?GUARD[i].clone():REST[i].clone();A.curl+=((W.id==='fists'||i===1?1:0.3)-A.curl)*Math.min(1,dt*10);A.pitch=0.5;A.palm=W.id==='fists'||i===0?_v4.set(-0.35*A.side,-1,0).normalize().clone():new V3(-A.side,0,0);
+  for(let i=0;i<2;i++){const A=arms[i];let T=(W.id==='fists'||i===0)&&(D&&D.alive&&!D.fallen)?GUARD[i].clone():REST[i].clone();A.curl+=((i===1&&W.id!=='fists'&&A.gc?A.gc:W.id==='fists'||i===1?1:0.3)-A.curl)*Math.min(1,dt*10);A.pitch=0.5;A.palm=W.id==='fists'||i===0?_v4.set(-0.35*A.side,-1,0).normalize().clone():new V3(-A.side,0,0);
     if(i===1&&W.id!=='fists'){T.set(0.13,-0.27,-0.44);A.pitch=W.id==='knife'?1.25:0.95;if(W.gun){T.set(W.id==='shotgun'?0.1:0.07,-0.2,-0.4);A.pitch=1.45;}if(W.id==='spear')T.set(0.14,-0.25,-0.36);}
-    if(i===0&&({katana:1,shotgun:1,spear:1,axe:1})[W.id]&&!A.grab&&WMESH[W.id].userData.ax){T=WMESH[W.id].position.clone().addScaledVector(WMESH[W.id].userData.ax,({katana:-0.105,shotgun:0.3,spear:0.42,axe:-0.2})[W.id]).add(new V3(-0.01,0,0));A.curl=1;A.palm=new V3(1,0,0);}
+    if(i===0&&({katana:1,shotgun:1,spear:1,axe:1})[W.id]&&!A.grab&&WMESH[W.id].userData.ax){{const m=WMESH[W.id];const lo=(typeof LGRIP!=='undefined'&&LGRIP[W.id])?LGRIP[W.id].o:({katana:-0.105,shotgun:0.3,spear:0.42,axe:-0.2})[W.id];T=m.position.clone().addScaledVector(new V3(0,0,-1).applyQuaternion(m.quaternion),lo).add(A.gfix||new V3());}A.curl=A.gc||1;A.palm=new V3(1,0,0);}
     if(A.st){const S=A.st;S.t+=dt;const tg=S.h.d?toCam(zonePoint(S.h,new V3()).addScaledVector(S.h.dir,0.04)):S.at;
       const back=T.clone().add(new V3(0,0.04,0.12)).add(S.arc);if(S.t<S.wind){T.lerp(back,S.t/S.wind);}
       else if(S.t<S.wind+S.go){const k=(S.t-S.wind)/S.go;CAM.lunge=Math.max(CAM.lunge,k*(S.mv.big?1.3:1));const mid=back.clone().lerp(tg,0.5).addScaledVector(S.arc,0.8);T=back.clone().lerp(mid,k).lerp(mid.clone().lerp(tg,k),k);if(W.id!=='fists')A.pitch=W.blade?0.5+k*1.0:0.2+k*1.3;if(S.arc.y<-0.1)A.palm=new V3(-A.side*0.3,0,1).normalize();}
