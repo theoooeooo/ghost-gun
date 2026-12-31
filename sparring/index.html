@@ -4776,7 +4776,7 @@ Object.assign(Dummy.prototype,{
           const o=O[i];o.x+=(p.x-o.x)*0.3;o.z+=(p.z-o.z)*0.3;}}}}
     if(this.cuts.length){for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){if(this.piece[i]===this.piece[j])continue;const a=P[i],b=P[j];const r=(this.rad[i]+this.rad[j])*0.8;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const f=(r-d)/d*0.5;a.x-=dx*f;a.y-=dy*f;a.z-=dz*f;b.x+=dx*f;b.y+=dy*f;b.z+=dz*f;}}
     // 6. explosion guard: if anything went non-finite or flew off, rebuild from the pose
-    for(let i=0;i<N;i++){const p=P[i];if(!(Math.abs(p.x)<40&&Math.abs(p.y)<40&&Math.abs(p.z)<40)){for(let k=0;k<N;k++){const t=k<NJ?T[k]:P[k];if(k<NJ){P[k].copy(t);O[k].copy(t);}}this.guardTrips=(this.guardTrips||0)+1;break;}}},
+    for(let i=0;i<N;i++){const p=P[i];if(!(Math.abs(p.x)<400&&Math.abs(p.y)<60&&Math.abs(p.z)<400)){for(let k=0;k<N;k++){const t=k<NJ?T[k]:P[k];if(k<NJ){P[k].copy(t);O[k].copy(t);}}this.guardTrips=(this.guardTrips||0)+1;break;}}},
   // anatomical joint limits, soft: pulls back a fraction of the overshoot each iteration
   softLimits(P){const pc=this.piece,m=pc[J.Hips];if(pc[J.Spine2]!==m)return;const Fp=frameQ(P,J.LeftUpLeg,J.RightUpLeg,J.Hips,J.Spine,_qa).clone(),Fc=frameQ(P,J.LeftArm,J.RightArm,J.Spine2,J.Neck,_qb).clone();
     for(const L of LIMITS){const a=L[2],b=L[3];if(pc[a]!==m||pc[b]!==m)continue;let max=L[5];if(L[6]&&this.broken[L[6]])max*=1.8;
@@ -5690,11 +5690,15 @@ window.__fire=(x,y)=>fireGun(x,y);
 {const AV=Dummy.prototype.addVel,IM=Dummy.prototype.impulse;const cap=(v,m)=>{const l=v.length();return l>m?v.clone().multiplyScalar(m/l):v;};
  Dummy.prototype.addVel=function(i,v){const lim=this.alive&&this.conscious?3.2:2.2;return AV.call(this,i,cap(v.clone().multiplyScalar(this.alive?0.6:0.45),lim));};
  Dummy.prototype.impulse=function(i,v){const k=this.im[i]||1;const lim=(this.alive?3.2:2.2)/k;return IM.call(this,i,cap(v.clone().multiplyScalar(0.6),lim));};}
-{const SB=Dummy.prototype.sub;Dummy.prototype.sub=function(h){const r=SB.apply(this,arguments);const limp=!this.alive||(this.fallen&&!this.conscious);
-  if(limp||this.fallen){const P=this.p,O=this.o,k=limp?0.035:0.015;for(let i=0;i<P.length;i++){const vx=P[i].x-O[i].x,vy=P[i].y-O[i].y,vz=P[i].z-O[i].z;
+{const SB=Dummy.prototype.sub;Dummy.prototype.sub=function(h){if(!this.alive)this._deadT=(this._deadT||0)+h;const r=SB.apply(this,arguments);const limp=!this.alive||(this.fallen&&!this.conscious);
+  if(limp||this.fallen){const P=this.p,O=this.o,k=limp?0.035:0.015,late=(this._deadT||0)>1.5||(this.alive&&(this.downT||0)>1.2);for(let i=0;i<P.length;i++){if(!late)break;const vx=P[i].x-O[i].x,vy=P[i].y-O[i].y,vz=P[i].z-O[i].z;
     // settle: bleed off velocity, and kill tiny vibrations entirely
     if(vx*vx+vy*vy+vz*vz<(0.12/120)*(0.12/120))O[i].copy(P[i]);else O[i].lerp(P[i],k);}}return r;};}
-{const DI=Dummy.prototype.die;Dummy.prototype.die=function(){const a=this.alive;const r=DI.apply(this,arguments);if(a&&!this.alive)this.twitch=Math.min(this.twitch||0,2)*0.5;return r;};}
+{const DI=Dummy.prototype.die;Dummy.prototype.die=function(){const a=this.alive;const r=DI.apply(this,arguments);if(a&&!this.alive){this.twitch=Math.min(this.twitch||0,2)*0.5;this._deadT=0;
+    // knees give and the body tips away from you, so nobody dies standing
+    const aw=new V3(this.root.x-camera.position.x,0,this.root.z-camera.position.z).normalize();const sd=new V3(-aw.z,0,aw.x).multiplyScalar(rnd(-0.6,0.6));
+    for(const [j,k] of [[J.Head,1.4],[J.Neck,1.2],[J.Spine2,1.0],[J.Spine,0.7]])this.o[j].addScaledVector(aw.clone().add(sd),-k/120);
+    for(const n of ['LeftLeg','RightLeg'])if(J[n]!=null)this.o[J[n]].addScaledVector(aw,0.6/120).y+=0.4/120;}return r;};}
 
 // ---------- head shots tear the head open where the pellets land, instead of deleting it ----------
 function headBlast(d,hs,dir,power){const h0=hs[0],z=h0.z;const hc=d.p[J.Head].clone().lerp(d.p[J.HeadTop_End],0.42);const R=0.095;
