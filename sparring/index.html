@@ -4335,6 +4335,17 @@ class Rig{
 
 // ---------- ragdoll constants ----------
 const RADII=[.13,.13,.14,.07,.1,.09,.07,.05,.045,.07,.05,.045,.09,.07,.05,.035,.09,.07,.05,.035];
+// closest points between two forearm-to-fist capsules (fist tip = wrist + 9 cm along the forearm), pushed apart
+const _sa=new V3(),_sb=new V3(),_sc=new V3(),_sd=new V3(),_s1=new V3(),_s2=new V3(),_sr=new V3();
+function segPush(P,a0,a1,b0,b1,R){
+  const A0=P[a0],A1=_sa.subVectors(P[a1],A0).normalize().multiplyScalar(0.09).add(P[a1]),B0=P[b0],B1=_sb.subVectors(P[b1],B0).normalize().multiplyScalar(0.09).add(P[b1]);
+  const d1=_sc.subVectors(A1,A0),d2=_sd.subVectors(B1,B0),r=_sr.subVectors(A0,B0);const a=d1.dot(d1),e=d2.dot(d2),f=d2.dot(r),c=d1.dot(r),b=d1.dot(d2),den=a*e-b*b;
+  let sP=den>1e-8?Math.min(1,Math.max(0,(b*f-c*e)/den)):0,tP=(b*sP+f)/e;if(tP<0){tP=0;sP=Math.min(1,Math.max(0,-c/a));}else if(tP>1){tP=1;sP=Math.min(1,Math.max(0,(b-c)/a));}
+  const pA=_s1.copy(A0).addScaledVector(d1,sP),pB=_s2.copy(B0).addScaledVector(d2,tP);const n=pA.sub(pB);const dist=n.length();if(dist>=R)return;
+  if(dist<1e-5)n.set(1,0,0);else n.divideScalar(dist);const corr=(R-dist)*0.5;
+  // split each side's push between elbow and hand by where the contact is (the fist tip moves with the hand)
+  const wa1=Math.min(1,sP*1.15),wb1=Math.min(1,tP*1.15),na=corr/(wa1*wa1+(1-wa1)*(1-wa1)),nb=corr/(wb1*wb1+(1-wb1)*(1-wb1));
+  P[a0].addScaledVector(n,na*(1-wa1));P[a1].addScaledVector(n,na*wa1);P[b0].addScaledVector(n,-nb*(1-wb1));P[b1].addScaledVector(n,-nb*wb1);}
 const SELFC=(()=>{const L=[],lim=['LeftForeArm','LeftHand','RightForeArm','RightHand','LeftLeg','LeftFoot','RightLeg','RightFoot'],tor=['Hips','Spine','Spine2'];
   for(const a of lim)for(const b of tor){if(/Leg|Foot/.test(a)&&b==='Hips')continue;L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.92]);}
   for(const [a,b] of [['LeftHand','RightHand'],['LeftForeArm','RightForeArm'],['LeftLeg','RightLeg'],['LeftFoot','RightFoot'],['LeftHand','Head'],['RightHand','Head'],['LeftForeArm','Head'],['RightForeArm','Head'],['LeftHand','LeftLeg'],['RightHand','RightLeg']])L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.9]);return L;})();
@@ -4591,6 +4602,8 @@ class Dummy{
       const u=_v4.subVectors(P[f],P[a]);const ul=u.length()||1;u.divideScalar(ul);const af=fwd.clone().addScaledVector(u,-fwd.dot(u));const al=af.length();if(al<0.35)continue;af.divideScalar(al);
       const l=new V3().subVectors(P[hj],P[f]);const lp=l.dot(af);if(lp<-0.015){P[hj].addScaledVector(af,(-0.015-lp)*0.6);P[f].addScaledVector(af,(-0.015-lp)*-0.2);}}
     // limbs don't pass through the torso or each other
+    // forearms + fists are capsules: they can't pass through each other
+    {const lf=J.LeftForeArm,lh=J.LeftHand,rf=J.RightForeArm,rh=J.RightHand;if(pc[lf]===m&&pc[lh]===m&&pc[rf]===m&&pc[rh]===m)for(let it=0;it<2;it++)segPush(P,lf,lh,rf,rh,window.HANDR||0.1);}
     if(!window.__noself)for(const [i,j,r] of SELFC){if(pc[i]!==pc[j])continue;const a=P[i],b=P[j];const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>=r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const wa=this.im[i],wb=this.im[j];const f=(r-d)/d/(wa+wb);a.x-=dx*f*wa;a.y-=dy*f*wa;a.z-=dz*f*wa;b.x+=dx*f*wb;b.y+=dy*f*wb;b.z+=dz*f*wb;}}
   impulse(i,v){const k=this.im[i];this.o[i].addScaledVector(v,-k/120);}
   addVel(i,v){this.o[i].addScaledVector(v,-1/120);}
