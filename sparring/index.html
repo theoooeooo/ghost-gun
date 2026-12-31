@@ -5392,8 +5392,12 @@ const Curtain={N:12,C:3,R:17,W:0.21,L:2.45,top:2.6,z:-1.15,x0:-1.25,
   apply(){const oit=GFX.opt.oit&&OIT.ok;for(const s of this.strips){s.sorted.visible=!oit&&GFX.opt.cloth;}this.rail.visible=GFX.opt.cloth;},
   write(st){const a=st.g.attributes.position.array;for(let i=0;i<st.P.length;i++){a[i*3]=st.P[i].x;a[i*3+1]=st.P[i].y;a[i*3+2]=st.P[i].z;}st.g.attributes.position.needsUpdate=true;},
   t:0,
-  step(dt){if(!GFX.opt.cloth||!this.strips)return;dt=Math.min(dt,1/30);this.t+=dt;const sub=2,h=dt/sub;const caps=[];
-    for(const d of dummies){for(const z of ZONES){if(d.piece[z[0]]!==d.piece[z[1]])continue;caps.push([d.p[z[0]],d.p[z[1]],z[2]+0.025,d]);}}
+  step(dt){if(!GFX.opt.cloth||!this.strips||window.HUNTON)return;dt=Math.min(dt,1/30);this.t+=dt;
+    // only bodies near the curtain can touch it; with nobody near, it just sways (cheap: one substep, every other frame)
+    if(!this.bb){this.bb=new THREE.Box3();for(const st of this.strips)for(const p of st.P)this.bb.expandByPoint(p);this.bb.expandByScalar(0.9);}
+    const near=dummies.filter(d=>this.bb.distanceToPoint(d.p[J.Spine2])<0.9);if(!near.length){this.sk=(this.sk||0)+1;if(this.sk%2)return;dt*=2;}
+    const sub=near.length?2:1,h=dt/sub;const caps=[];
+    for(const d of near){for(const z of ZONES){if(d.piece[z[0]]!==d.piece[z[1]])continue;caps.push([d.p[z[0]],d.p[z[1]],z[2]+0.025,d]);}}
     const cam=camera.position;
     for(let k=0;k<sub;k++)for(const st of this.strips){const P=st.P,O=st.O;
       for(let i=0;i<P.length;i++){if(st.pin[i])continue;const p=P[i],o=O[i];const vx=(p.x-o.x)*0.985,vy=(p.y-o.y)*0.985,vz=(p.z-o.z)*0.985;o.copy(p);
@@ -6100,7 +6104,10 @@ Object.assign(Dummy.prototype,{handPose(dt){if(!this.rig||!this.model)return;if(
 // 3. One drawing can take out several enemies: melee hits everyone the stroke crosses (dashing between them in a hunt),
 //    guns hit everyone inside or along the shape.
 const CX={curP:null,fake:null,pend:null,busy:false};
-{const C0=contact;contact=function(h,dir,pw,kind,meta){const p=CX.curP;if(p&&p.mode==='swipe'&&!(meta&&meta.unblockable)){(p.q||(p.q=[])).push([h,dir,pw,kind,meta]);return;}return C0.apply(this,arguments);};}
+function cxStraight(p){const P=p.path;if(!P||P.length<2)return true;let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);const ch=Math.hypot(P[P.length-1][0]-P[0][0],P[P.length-1][1]-P[0][1]);return ch/Math.max(1,L)>0.9&&L<Math.min(innerWidth,innerHeight)*0.55;}
+{const C0=contact;contact=function(h,dir,pw,kind,meta){const p=CX.curP;
+  // a quick straight swing lands the instant it connects; only curving strokes (combo drawings) hold their hits until you let go
+  if(p&&p.mode==='swipe'&&!(meta&&meta.unblockable)){(p.q||(p.q=[])).push([h,dir,pw,kind,meta]);return;}return C0.apply(this,arguments);};}
 {const OM=onMove;onMove=function(e){const p=PTR.get(e.pointerId);CX.curP=p||null;try{return OM.call(this,e);}finally{CX.curP=null;}};}
 {const BC=bodyCrossings;bodyCrossings=function(pts){const r=BC(pts);if(!r.length&&CX.fake)return [CX.fake];return r;};}
 function cxFlush(q){if(!q)return;for(const a of q){try{contact.apply(null,a);}catch(e){console.error(e);}}}
@@ -6168,7 +6175,7 @@ window.__cx={CX,cxTargets,cxRun};
 // draws / swings / grabs exactly like a thumb, starting from the crosshair. Click once on the game to capture the mouse
 // (pointer lock; a red crosshair shows), ESC gives the cursor back for the menus. Keys 1-9 / 0 switch weapons.
 const DK={fine:!!(window.matchMedia&&matchMedia('(pointer:fine)').matches),locked:false,down:false,vx:0,vy:0,id:77,sens:1,hint:null};
-function dkLook(mx,my){if(window.HUNTON&&typeof HUNT!=='undefined'){HUNT.yaw-=mx*0.0026*DK.sens;HUNT.pitch=clamp(HUNT.pitch-my*0.0022*DK.sens,-0.9,0.5);}else{CAM.orb-=mx*0.0045*DK.sens;}}
+function dkLook(mx,my){if(window.HUNTON&&typeof HUNT!=='undefined'){HUNT.yaw-=mx*0.0026*DK.sens;HUNT.pitch=clamp(HUNT.pitch-my*0.0022*DK.sens,-0.9,0.5);}else{CAM.ly=clamp((CAM.ly||0)-mx*0.0026*DK.sens,-2.6,2.6);CAM.lp=clamp((CAM.lp||0)-my*0.0022*DK.sens,-0.75,0.6);}}
 function dkEv(x,y){return {pointerId:DK.id,clientX:x,clientY:y,target:document.body,preventDefault(){},dk:1,pointerType:'dk'};}
 {const OD=onDown,OM=onMove,OU=onUp;
   // while the mouse is captured, the real (frozen) pointer events are ignored: the virtual cursor drives everything
@@ -6195,6 +6202,22 @@ setTimeout(()=>{if(!DK.fine)return;const h=document.createElement('div');h.textC
   h.style.cssText='position:fixed;left:50%;bottom:118px;transform:translateX(-50%);font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#f3d6cc;background:rgba(20,6,4,.6);padding:5px 9px;border-radius:4px;pointer-events:none;z-index:30;opacity:.85;transition:opacity .3s;white-space:nowrap';
   document.body.appendChild(h);DK.hint=h;},500);
 window.__dk=DK;
+
+// sandbox: the mouse turns your head like an FPS (yaw/pitch on top of where the camera stands), no orbiting
+{const UC=updCamera;updCamera=function(dt){UC(dt);if(window.HUNTON)return;const ly=CAM.ly||0,lp=CAM.lp||0;if(ly||lp){camera.rotateOnWorldAxis(_dkUp,ly);camera.rotateX(lp);}};}
+const _dkUp=new V3(0,1,0);
+
+// ---- keep it smooth: render resolution adapts to how fast this machine really draws ----
+const ADQ={steps:[2,1.75,1.5,1.25,1,0.85,0.7],i:0,ema:16,slow:0,fast:0,last:0};
+{const maxPR=Math.min(window.devicePixelRatio||1,2);ADQ.steps=ADQ.steps.filter(s=>s<=maxPR+0.01);if(!ADQ.steps.length)ADQ.steps=[1];
+  // start at 1.5x at most: retina at 2x is four times the pixels of 1x
+  ADQ.i=ADQ.steps.findIndex(s=>s<=1.5);if(ADQ.i<0)ADQ.i=0;renderer.setPixelRatio(ADQ.steps[ADQ.i]);}
+{const FR=frame;frame=function(now){if(ADQ.last&&started&&!document.hidden){const ft=Math.min(100,now-ADQ.last);ADQ.ema+=(ft-ADQ.ema)*0.08;
+    if(ADQ.ema>21){ADQ.slow+=ft;ADQ.fast=0;}else if(ADQ.ema<14.5){ADQ.fast+=ft;ADQ.slow=0;}else{ADQ.slow=0;ADQ.fast=0;}
+    if(ADQ.slow>1200&&ADQ.i<ADQ.steps.length-1){ADQ.i++;renderer.setPixelRatio(ADQ.steps[ADQ.i]);resize();ADQ.slow=0;ADQ.ema=16;}
+    else if(ADQ.fast>5000&&ADQ.i>0){ADQ.i--;renderer.setPixelRatio(ADQ.steps[ADQ.i]);resize();ADQ.fast=0;}}
+  ADQ.last=now;return FR(now);};}
+window.__adq=ADQ;
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
@@ -6324,7 +6347,7 @@ function chainMove(){const now=performance.now()/1000;if(now-CHAIN.t<0.62&&CHAIN
 function strike(h,pw,force,mv){const fist=W.id==='fists';const A=arms[fist?(punchSide=1-punchSide):1];if(!force&&A.st&&A.st.k==='strike'&&A.st.t<A.st.wind+A.st.go*0.6)return;
   mv=mv||{n:'HIT',pw:1};const quick=CHAIN.n>1?0.65:1;
   if(mv.cut&&W.blade&&h.d){autoSlash(h,(pw||W.swing)*mv.pw,mv);return;}
-  const wind=(W.heavy?0.2:0.08)*quick*(mv.big?1.5:1),go=(W.heavy?0.11:0.075)*(mv.big?1.2:1);
+  const wind=(W.heavy?0.14:0.05)*quick*(mv.big?1.4:1),go=(W.heavy?0.09:0.06)*(mv.big?1.15:1);
   // a hand coming round from the side, from below or from above
   const arc=mv.arc==='side'?new V3(0.32*A.side,0.02,0.12):mv.arc==='up'?new V3(0.05*A.side,-0.3,0.05):mv.arc==='down'?new V3(0.08*A.side,0.38,0.1):new V3(0,0,0);
   A.st={k:'strike',t:0,wind,go,ret:W.heavy?0.3:0.16,h,pw:(pw||W.tap)*mv.pw,mv,arc,done:false};whoosh(mv.big?2:1,W.heavy||mv.big);
