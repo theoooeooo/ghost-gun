@@ -4439,7 +4439,7 @@ class Dummy{
     L('Spine','Spine2');L('Hips','Spine2',0.92,1.01);L('Spine','Neck',0.93,1.01);
     L('LeftArm','LeftUpLeg',0.8,1.04,0.5);L('RightArm','RightUpLeg',0.8,1.04,0.5);L('LeftArm','RightUpLeg',0.85,1.04,0.5);L('RightArm','LeftUpLeg',0.85,1.04,0.5);
     L('Neck','Head');L('Head','HeadTop_End');L('Neck','HeadTop_End',0.97,1);L('Spine2','Head',0.88,1.01);L('LeftArm','Head',0.8,1.12,0.8);L('RightArm','Head',0.8,1.12,0.8);
-    for(const s of ['Left','Right']){L(s+'Arm',s+'ForeArm');L(s+'ForeArm',s+'Hand');L(s+'Arm',s+'Hand',0.35,1);
+    for(const s of ['Left','Right']){L(s+'Arm',s+'ForeArm');L(s+'ForeArm',s+'Hand');L(s+'Arm',s+'Hand',0.24,1);
       L(s+'UpLeg',s+'Leg');L(s+'Leg',s+'Foot');L(s+'Foot',s+'ToeBase');L(s+'Leg',s+'ToeBase');L(s+'UpLeg',s+'Foot',0.45,1);L('Spine',s+'Leg',0.55,1.6,0.5);}
     L('LeftLeg','RightLeg',0.25,9,0.6);L('LeftFoot','RightFoot',0.2,9,0.6);
     // anatomy: the spine only bends so far, the head can't fold into the chest, thighs can't fold into the ribs, elbows can't pass through the chest
@@ -4447,7 +4447,7 @@ class Dummy{
     for(const [s,o] of [['Left','Right'],['Right','Left']]){L(s+'Leg','Spine2',0.5,1.5,0.6);L(s+'ForeArm',o+'Arm',0.62,9,0.5);L(s+'Hand',o+'Arm',0.3,9,0.3);L(s+'Leg','Neck',0.42,9,0.5);L(s+'Foot','Spine2',0.35,9,0.4);}}
   get main(){return this.piece[J.Hips];}
   // pose targets from the idle clip, plus guard, attack and clutch overlays
-  targets(dt,first){this.mixer.update(dt);this.srcW.updateMatrixWorld(true);this.srcRig.readJoints(this.Pl);
+  targets(dt,first){this.hgrab=null;this.mixer.update(dt);this.srcW.updateMatrixWorld(true);this.srcRig.readJoints(this.Pl);
     const c=Math.cos(this.calYaw),s=Math.sin(this.calYaw);const P=this.Pl;
     for(let i=0;i<NJ;i++){const p=P[i];p.sub(this.srcHip0).multiplyScalar(this.scale);const x=p.x*c+p.z*s,z=-p.x*s+p.z*c;p.x=x;p.z=z;p.add(this.rig.P0[J.Hips]);}
     const hx=P[J.Hips].x-this.rig.P0[J.Hips].x,hz=P[J.Hips].z-this.rig.P0[J.Hips].z;for(const p of P){p.x-=hx;p.z-=hz;}
@@ -4457,7 +4457,7 @@ class Dummy{
     const add=(n,v,w)=>{P[J[n]].addScaledVector(v,w);};
     const g=this.guard;if(g>0){const mid=P[J.LeftArm].clone().add(P[J.RightArm]).multiplyScalar(0.5);for(const L of ['Left','Right']){const sh=P[J[L+'Arm']];const out=sh.clone().sub(mid).setY(0).normalize();const lead=L==='Left'?1:0;
         // fists at cheekbone height, a fist's width apart, lead hand further out; elbows down and in, guarding the ribs
-        const hand=sh.clone().addScaledVector(fw,0.26+0.07*lead).addScaledVector(out,-0.07).add(new V3(0,0.2-0.03*lead,0));
+        const hand=sh.clone().addScaledVector(fw,0.19+0.06*lead).addScaledVector(out,-0.1).add(new V3(0,0.06-0.03*lead,0));
         // elbow by two-bone IK with his real bone lengths (an unreachable elbow target made the arms fight and shake)
         const ua=P[J[L+'ForeArm']].distanceTo(sh),fa=P[J[L+'Hand']].distanceTo(P[J[L+'ForeArm']]);const dv=hand.clone().sub(sh);let dl=dv.length();const mx=(ua+fa)*0.97;if(dl>mx){dv.multiplyScalar(mx/dl);hand.copy(sh).add(dv);dl=mx;}dv.normalize();
         const xx=(ua*ua-fa*fa+dl*dl)/(2*dl),yy=Math.sqrt(Math.max(0,ua*ua-xx*xx));const pole=new V3(0,-1,0).addScaledVector(out,0.35).addScaledVector(dv,-new V3(0,-1,0).addScaledVector(out,0.35).dot(dv)).normalize();
@@ -4591,7 +4591,7 @@ class Dummy{
       const u=_v4.subVectors(P[f],P[a]);const ul=u.length()||1;u.divideScalar(ul);const af=fwd.clone().addScaledVector(u,-fwd.dot(u));const al=af.length();if(al<0.35)continue;af.divideScalar(al);
       const l=new V3().subVectors(P[hj],P[f]);const lp=l.dot(af);if(lp<-0.015){P[hj].addScaledVector(af,(-0.015-lp)*0.6);P[f].addScaledVector(af,(-0.015-lp)*-0.2);}}
     // limbs don't pass through the torso or each other
-    for(const [i,j,r] of SELFC){if(pc[i]!==pc[j])continue;const a=P[i],b=P[j];const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>=r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const wa=this.im[i],wb=this.im[j];const f=(r-d)/d/(wa+wb);a.x-=dx*f*wa;a.y-=dy*f*wa;a.z-=dz*f*wa;b.x+=dx*f*wb;b.y+=dy*f*wb;b.z+=dz*f*wb;}}
+    if(!window.__noself)for(const [i,j,r] of SELFC){if(pc[i]!==pc[j])continue;const a=P[i],b=P[j];const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>=r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const wa=this.im[i],wb=this.im[j];const f=(r-d)/d/(wa+wb);a.x-=dx*f*wa;a.y-=dy*f*wa;a.z-=dz*f*wa;b.x+=dx*f*wb;b.y+=dy*f*wb;b.z+=dz*f*wb;}}
   impulse(i,v){const k=this.im[i];this.o[i].addScaledVector(v,-k/120);}
   addVel(i,v){this.o[i].addScaledVector(v,-1/120);}
   updateMesh(){const P=this.p;this.rig.pose(P,this.ix());this.model.updateMatrixWorld(true);
@@ -4695,7 +4695,7 @@ class Dummy{
 //   mus  0..1  global muscle tone (1 = alive and well, 0 = limp / dead)
 //   str[b]     per-bone strength, knocked down where he's hit and recovered over ~1 s
 const PDCFG={ // kp in 1/s^2, kd in 1/s (critical damping is about 2*sqrt(kp))
-  waist:[700,40],neck:[380,24],uarm:[230,17],farm:[150,12],thigh:[820,42],shin:[820,42],foot:[300,20],
+  waist:[700,40],neck:[380,24],uarm:[window.UAK||420,window.UAD||24],farm:[window.FAK||320,window.FAD||18],thigh:[820,42],shin:[820,42],foot:[300,20],
   balanceKp:260,balanceKd:18,kinK:0.07,vmax:16,strRecover:1.1,hitDrop:0.09,lyingTone:0.3,riseTone:1.25};
 const PDB=(()=>{const L=[];const b=(id,ch,pv,par,frame,g)=>L.push({id,ch:ch.map(n=>J[n]),pv:J[pv],par,frame,g});
   b('W',['Spine2','Neck','LeftArm','RightArm'],'Spine','pel','chest','waist');
@@ -4743,6 +4743,11 @@ Object.assign(Dummy.prototype,{
           const rvx=(p.x-o.x)-(pv.x-ov.x),rvy=(p.y-o.y)-(pv.y-ov.y),rvz=(p.z-o.z)-(pv.z-ov.z);
           let dx=kp*_e.x-kd*rvx,dy=kp*_e.y-kd*rvy,dz=kp*_e.z-kd*rvz;const wc=this.im[c],ws=wc+wp;
           p.x+=dx*wc/ws;p.y+=dy*wc/ws;p.z+=dz*wc/ws;pv.x-=dx*wp/ws;pv.y-=dy*wp/ws;pv.z-=dz*wp/ws;}}}
+    // arm muscles carry the arms' own weight (gravity compensation), so they reach where they're aimed instead of sagging
+    if(tone>0.002&&this.alive&&this.piece[J.Spine2]===main){for(const s of ['Left','Right']){const k=s[0],su=this.str[PDI[k+'U']],sf=this.str[PDI[k+'F']];
+      for(const [j,st] of [[J[s+'ForeArm'],su],[J[s+'Hand'],sf]]){if(this.piece[j]!==main||(this.limp&&this.limp[j]))continue;P[j].y+=9.8*h*h*tone*st*(window.GCOMP??0.95);}}}
+    // a hand holding a wound finds the real wound, wherever the torso has turned
+    if(this.hgrab&&tone>0.05&&this.alive)for(const sd in this.hgrab){const g=this.hgrab[sd];const j=J[sd+'Hand'];if(!g||g.w<0.05||this.piece[j]!==main||(this.limp&&this.limp[j]))continue;const p=P[j];const k=0.05*g.w*tone;p.x+=(g.pt.x-p.x)*k;p.y+=(g.pt.y-p.y)*k;p.z+=(g.pt.z-p.z)*k;}
     // 3. balance controller: keeps pelvis and chest over the feet while standing / getting up
     const sw=this.str[PDI.W];const assist=standing?(this.rise?Math.min(1,0.35+this.rise):Math.pow(sw,1.5))*this.mus*(this.wcatch&&this.wcatch.held?1.6:1):0;
     if(assist>0.01){const kp=PDCFG.balanceKp*h*h*assist,kd=PDCFG.balanceKd*h*Math.min(1,assist);const rvx=this.rootV.x*h,rvz=this.rootV.z*h;
@@ -4950,7 +4955,9 @@ Dummy.prototype.hurtReact=function(h,dir,pw,kind){if(!this.alive)return;const z=
     else if(e.zone==='head'||e.zone==='neck')hands=[e.side||'Right'];
     else hands=[e.side?(e.cut?(e.side==='Left'?'Right':'Left'):e.side):'Right'];
     const want=(e.cut?1:Math.min(1,e.k*1.2))*env;
-    for(const sd of hands){if(used[sd]>0.6)continue;const p=wp.clone();if(hands.length===2)p.addScaledVector(lat,sd==='Left'?0.06:-0.06);reachTo(sd,p,want);used[sd]=Math.max(used[sd],want);}
+    const PP=this.p;const wpa=PP[e.a].clone().lerp(PP[e.b],e.along).add(wp.clone().sub(T[e.a].clone().lerp(T[e.b],e.along)));
+    for(const sd of hands){if(used[sd]>0.6)continue;const p=wp.clone();if(hands.length===2)p.addScaledVector(lat,sd==='Left'?0.06:-0.06);reachTo(sd,p,want);used[sd]=Math.max(used[sd],want);
+      const pa=wpa.clone();if(hands.length===2)pa.addScaledVector(lat,sd==='Left'?0.06:-0.06);(this.hgrab||(this.hgrab={}))[sd]={pt:pa,w:want};}
     // bending toward a leg wound to hold it
     if(limb&&/thigh|shin/.test(e.zone)&&want>0.2){shift(upper,fw,0.1*want);shift(upper,up,-0.07*want);}
     // 3. the hurt limb itself
