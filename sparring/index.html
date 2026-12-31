@@ -4346,6 +4346,14 @@ function segPush(P,a0,a1,b0,b1,R){
   // split each side's push between elbow and hand by where the contact is (the fist tip moves with the hand)
   const wa1=Math.min(1,sP*1.15),wb1=Math.min(1,tP*1.15),na=corr/(wa1*wa1+(1-wa1)*(1-wa1)),nb=corr/(wb1*wb1+(1-wb1)*(1-wb1));
   P[a0].addScaledVector(n,na*(1-wa1));P[a1].addScaledVector(n,na*wa1);P[b0].addScaledVector(n,-nb*(1-wb1));P[b1].addScaledVector(n,-nb*wb1);}
+const _hp1=new V3(),_hp2=new V3(),_hc=new V3();
+function handPush(d,P){const pc=d.piece,m=pc[J.Spine2];const H=d._hpts;const L=H.Left,Rr=H.Right;const lh=J.LeftHand,rh=J.RightHand;
+  const okL=L&&pc[lh]===m,okR=Rr&&pc[rh]===m;const rr=window.FINGR||0.036;
+  for(let it=0;it<3;it++){
+    if(okL&&okR){for(const a of L)for(const b of Rr){_hp1.addVectors(P[lh],a);_hp2.addVectors(P[rh],b);const n=_hp1.sub(_hp2);const dd=n.length();if(dd>=rr*2||dd<1e-6)continue;const c=(rr*2-dd)/dd*0.5;P[lh].addScaledVector(n,c);P[rh].addScaledVector(n,-c);}}
+    // head: a sphere around the skull (between the head joint and the crown)
+    if(pc[J.Head]===m){if(d._hcOff)_hc.copy(P[J.Head]).add(d._hcOff);else _hc.copy(P[J.Head]).lerp(P[J.HeadTop_End],0.45);const hr=0.105+rr*0.5;
+      for(const [ctr,rad] of [[_hc,hr],[_hp2.copy(_hc).lerp(P[J.Head],0.75).add(_hc.clone().sub(P[J.Head]).multiplyScalar(0)),0.075+rr*0.5]]){const cc=ctr.clone();for(const [pts,j] of [[okL?L:null,lh],[okR?Rr:null,rh]]){if(!pts)continue;for(const a of pts){_hp1.addVectors(P[j],a);const n=_hp1.sub(cc);const dd=n.length();if(dd>=rad||dd<1e-6)continue;const c=(rad-dd)/dd;P[j].addScaledVector(n,c*0.8);P[J.Head].addScaledVector(n,-c*0.1);}}}}}}
 const SELFC=(()=>{const L=[],lim=['LeftForeArm','LeftHand','RightForeArm','RightHand','LeftLeg','LeftFoot','RightLeg','RightFoot'],tor=['Hips','Spine','Spine2'];
   for(const a of lim)for(const b of tor){if(/Leg|Foot/.test(a)&&b==='Hips')continue;L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.92]);}
   for(const [a,b] of [['LeftHand','RightHand'],['LeftForeArm','RightForeArm'],['LeftLeg','RightLeg'],['LeftFoot','RightFoot'],['LeftHand','Head'],['RightHand','Head'],['LeftForeArm','Head'],['RightForeArm','Head'],['LeftHand','LeftLeg'],['RightHand','RightLeg']])L.push([J[a],J[b],(RADII[J[a]]+RADII[J[b]])*0.9]);return L;})();
@@ -4604,6 +4612,8 @@ class Dummy{
     // limbs don't pass through the torso or each other
     // forearms + fists are capsules: they can't pass through each other
     {const lf=J.LeftForeArm,lh=J.LeftHand,rf=J.RightForeArm,rh=J.RightHand;if(pc[lf]===m&&pc[lh]===m&&pc[rf]===m&&pc[rh]===m)for(let it=0;it<2;it++)segPush(P,lf,lh,rf,rh,window.HANDR||0.1);}
+    // the real palm + finger bones (offsets from the wrist, measured from the posed hand last frame) can't enter the other hand or the head
+    if(this._hpts)handPush(this,P);
     if(!window.__noself)for(const [i,j,r] of SELFC){if(pc[i]!==pc[j])continue;const a=P[i],b=P[j];const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d2=dx*dx+dy*dy+dz*dz;if(d2>=r*r||d2<1e-8)continue;const d=Math.sqrt(d2);const wa=this.im[i],wb=this.im[j];const f=(r-d)/d/(wa+wb);a.x-=dx*f*wa;a.y-=dy*f*wa;a.z-=dz*f*wa;b.x+=dx*f*wb;b.y+=dy*f*wb;b.z+=dz*f*wb;}}
   impulse(i,v){const k=this.im[i];this.o[i].addScaledVector(v,-k/120);}
   addVel(i,v){this.o[i].addScaledVector(v,-1/120);}
@@ -6075,7 +6085,12 @@ Object.assign(Dummy.prototype,{handPose(dt){if(!this.rig||!this.model)return;if(
     for(const f of h.fingers){const c=Math.max(0,Math.min(1.05,h.curl+f.bias*(0.4+h.curl)));const spr=f.spread*(0.35+1.2*h.splay)*(1-0.8*Math.min(1,h.curl));
       for(let i=0;i<f.js.length;i++){const j=f.js[i];j.b.quaternion.copy(j.q0).multiply(NH_Q2.setFromAxisAngle(j.ax,c*j.a*h.cs));if(i===0&&spr)j.b.quaternion.multiply(NH_Q2.setFromAxisAngle(j.sx,spr));}}
     for(const t of h.thumb)t.b.quaternion.copy(t.q0).multiply(NH_Q2.setFromAxisAngle(t.ax,h.th*t.a*(window.__ts||1)));}
-  this.model.updateMatrixWorld(true);}});
+  this.model.updateMatrixWorld(true);
+  // remember where the palm and fingers really are relative to each wrist particle, for next frame's hand collision
+  {const inv=this._wInv||(this._wInv=new THREE.Matrix4());inv.copy(this.rig.w.matrixWorld).invert();const a=this.rig.joints[J.Head].getWorldPosition(new V3()).applyMatrix4(inv),b=this.rig.joints[J.HeadTop_End].getWorldPosition(new V3()).applyMatrix4(inv);this._hcOff=(this._hcOff||new V3()).copy(a.lerp(b,0.45)).sub(this.p[J.Head]);}
+  const HP=this._hpts||(this._hpts={});for(const sd of ['Left','Right']){const h=NH[sd];if(!h)continue;if(!h.pb){h.pb=[];const m=this.model;for(const n of ['Index1','Middle1','Pinky1','Index3','Middle3','Ring3','Pinky3','Middle4','Index4','Thumb2','Thumb4']){const b=findBone(m,sd+'Hand'+n);if(b)h.pb.push(b);}}
+    const arr=HP[sd]||(HP[sd]=h.pb.map(()=>new V3()));const hw=h.hb.getWorldPosition(NH_V);const inv=this._wInv||(this._wInv=new THREE.Matrix4());inv.copy(this.rig.w.matrixWorld).invert();hw.applyMatrix4(inv);
+    const pj=this.p[J[sd+'Hand']];for(let i=0;i<h.pb.length;i++){h.pb[i].getWorldPosition(arr[i]).applyMatrix4(inv).sub(pj);}}}});
 {const UM=Dummy.prototype.updateMesh;Dummy.prototype.updateMesh=function(){const r=UM.apply(this,arguments);try{const now=performance.now();const dt=this._nhT?(now-this._nhT)/1000:1/60;this._nhT=now;this.handPose(window.__TEST?1/60:dt);}catch(e){if(!window._nhErr){window._nhErr=1;console.error('handPose',e);}}return r;};}
 
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
