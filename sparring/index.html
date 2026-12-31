@@ -6093,6 +6093,76 @@ Object.assign(Dummy.prototype,{handPose(dt){if(!this.rig||!this.model)return;if(
     const pj=this.p[J[sd+'Hand']];for(let i=0;i<h.pb.length;i++){h.pb[i].getWorldPosition(arr[i]).applyMatrix4(inv).sub(pj);}}}});
 {const UM=Dummy.prototype.updateMesh;Dummy.prototype.updateMesh=function(){const r=UM.apply(this,arguments);try{const now=performance.now();const dt=this._nhT?(now-this._nhT)/1000:1/60;this._nhT=now;this.handPose(window.__TEST?1/60:dt);}catch(e){if(!window._nhErr){window._nhErr=1;console.error('handPose',e);}}return r;};}
 
+// ================= COMBO MECHANICS v3 =================
+// 1. Drawing a combo never hits him mid-stroke: a stroke's contacts are held until you lift your thumb.
+//    If the stroke was a combo shape, the held hits are thrown away and the combo plays; if not, they land as a normal swing.
+// 2. Guns get combos: anyone too far away gets bullets; up close it mixes pistol-whips / stock strikes with point-blank shots.
+// 3. One drawing can take out several enemies: melee hits everyone the stroke crosses (dashing between them in a hunt),
+//    guns hit everyone inside or along the shape.
+const CX={curP:null,fake:null,pend:null,busy:false};
+{const C0=contact;contact=function(h,dir,pw,kind,meta){const p=CX.curP;if(p&&p.mode==='swipe'&&!(meta&&meta.unblockable)){(p.q||(p.q=[])).push([h,dir,pw,kind,meta]);return;}return C0.apply(this,arguments);};}
+{const OM=onMove;onMove=function(e){const p=PTR.get(e.pointerId);CX.curP=p||null;try{return OM.call(this,e);}finally{CX.curP=null;}};}
+{const BC=bodyCrossings;bodyCrossings=function(pts){const r=BC(pts);if(!r.length&&CX.fake)return [CX.fake];return r;};}
+function cxFlush(q){if(!q)return;for(const a of q){try{contact.apply(null,a);}catch(e){console.error(e);}}}
+function cxScreen(v){const s=v.clone().project(camera);return {x:(s.x+1)/2*innerWidth,y:(1-s.y)/2*innerHeight,z:s.z};}
+function cxSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay;const l=dx*dx+dy*dy||1;const t=clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1);return Math.hypot(px-ax-dx*t,py-ay-dy*t);}
+function cxLOS(o){if(!window.HUNTON||typeof HUNT==='undefined'||!HUNT.boxes)return true;const a=camera.position,b=o.p[J.Spine2];const dir=b.clone().sub(a);const L=dir.length();dir.normalize();const r=new THREE.Ray(a,dir);const q=new V3();for(const B of HUNT.boxes){if(r.intersectBox(B,q)&&q.distanceTo(a)<L-0.3)return false;}return true;}
+// who is in this drawing
+function cxTargets(path,gun){const P=path;if(!P||P.length<3)return [];const out=[];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
+  for(const o of dummies){if(!o.alive||!o.p)continue;const dist=o.p[J.Spine2].distanceTo(camera.position);
+    if(gun){if(dist>30||!cxLOS(o))continue;let best=1e9,inside=false;for(const n of ['Head','Spine2','Hips']){const s=cxScreen(o.p[J[n]]);if(s.z>1)continue;if(s.x>x0-24&&s.x<x1+24&&s.y>y0-24&&s.y<y1+24)inside=true;for(let i=1;i<P.length;i+=2)best=Math.min(best,cxSeg(s.x,s.y,P[i-1][0],P[i-1][1],P[i][0],P[i][1]));}
+      if(inside||best<46)out.push({d:o,dist,hs:[]});}
+    else{if(dist>(window.HUNTON?3.4:2.8)||!cxLOS(o))continue;const hs=[],seen=new Set();for(let i=0;i<P.length;i+=2){const h=pickBody(P[i][0],P[i][1],o);if(!h||seen.has(h.zi))continue;seen.add(h.zi);h.sx=P[i][0];h.sy=P[i][1];hs.push(h);}
+      if(hs.length)out.push({d:o,dist,hs});}}
+  out.sort((a,b)=>a.dist-b.dist);return out.slice(0,gun?5:4);}
+// close the gap to the next enemy in a hunt (a quick dash, the camera turns to face him)
+function cxDash(o,t){if(!window.HUNTON||typeof HUNT==='undefined')return;const to=o.root.clone();const from=HUNT.pos.clone();const dv=to.clone().sub(from).setY(0);const L=dv.length();if(L<1.25)return;
+  const end=from.clone().addScaledVector(dv.normalize(),L-1.0);const yaw=Math.atan2(-(to.x-from.x),-(to.z-from.z));const y0=HUNT.yaw;let dy=yaw-y0;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+  for(let k=1;k<=6;k++)rlater(t+k*0.025,()=>{const f=k/6;HUNT.pos.copy(from).lerp(end,f);HUNT.yaw=y0+dy*f;});whoosh(1.5,false);}
+function cxAimAt(o){if(!window.HUNTON||typeof HUNT==='undefined')return;const to=o.p[J.Spine2];const yaw=Math.atan2(-(to.x-HUNT.pos.x),-(to.z-HUNT.pos.z));let dy=yaw-HUNT.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));if(Math.abs(dy)>0.5)HUNT.yaw+=dy*0.8;}
+// ---- gun combo: per target, a burst of aimed shots; up close the gun itself becomes a club between shots ----
+const GPAT={FLURRY:['chest','gut','chest','head'],WHIRLWIND:['chest','gut','chest','head'],CLEAVE:['head','chest','gut','head'],LAUNCHER:['gut','chest','head'],'X-CUT':['chest','chest','head'],DRILL:['chest','chest','chest','head'],
+  INFINITY:['head','chest','head','gut','head'],TRINITY:['head','gut','chest','head'],'RISING V':['gut','head'],PEAK:['head','chest','head'],'HOOK SWEEP':['thigh','head'],'BODY HOOK':['gut','gut','head'],
+  'THROAT LINE':['neck','head'],CLOTHESLINE:['neck','head'],'LEG SWEEP':['shin','thigh','head']};
+function cxGunCombo(g,T){const sg=W.id==='shotgun';const steps=[];let t=0;const gap=sg?0.3:0.15;
+  T.forEach((tg,ti)=>{const o=tg.d;let pat=(GPAT[g.type]||['chest','chest','head']).slice();if(g.type==='DRILL'&&g.n)while(pat.length<g.n)pat.unshift('chest');if(sg)pat=pat.length>2?[pat[0],'head']:pat;
+    const close=tg.dist<1.7;steps.push([t,()=>cxAimAt(o)]);
+    pat.forEach((zn,k)=>{const last=k===pat.length-1;
+      if(close&&!last&&k%2===0){// whip / stock strike, then the shot
+        steps.push([t,()=>{const h=pickZone(o,zn==='gut'||zn==='chest'?'head':zn);if(h&&o.alive)strike(h,sg?1.5:1.25,true,{n:sg?'STOCK':'WHIP',pw:1,arc:k%4?'side':'down'});}]);t+=0.16;}
+      steps.push([t,()=>{const h=pickZone(o,zn)||pickZone(o,'chest');if(!h)return;const s=cxScreen(zonePoint(h,new V3()));GUN.cd=0;fireGun(s.x,s.y);GUN.cd=0;}]);t+=last?gap*1.4:gap;});
+    // the last round always finishes him
+    steps.push([t,()=>{if(o.alive){o.fin=1;try{const h=pickZone(o,'head');if(h&&W.id==='pistol'&&typeof headBlast==='function')headBlast(o,[{pt:zonePoint(h,new V3())}],h.dir.clone(),1.2);}catch(e){}if(o.alive)o.die('combo',true);}}]);t+=0.12;});
+  return {steps,t};}
+// ---- run the combo on every target, one after another ----
+function cxRun(g,p,T){const gun=!!W.gun;SEQ.on=true;SEQ.cine=1;CSLOW=1;$('vig').style.opacity=0.35;CHAIN.n=0;CX.busy=true;const D0=D;let end=0;
+  if(gun){const r=cxGunCombo(g,T);for(const [t,fn] of r.steps)rlater(0.05+t,fn);end=r.t+0.6;HUD.msg(g.type+(T.length>1?'  x'+T.length:''));HUD.sub(T.length>1?T.length+' TARGETS':(T[0].dist<1.7?'UP CLOSE':'GUNNED DOWN'));}
+  else{let t0=0;T.forEach((tg,k)=>{const fire=()=>{const keep=D;D=tg.d;SEQ.on=false;const n0=RLATER.length;try{SEQ.run(Object.assign({},g,{hs:tg.hs.length?tg.hs:g.hs.filter(h=>h.d===tg.d)}),p);}catch(e){console.error(e);}D=keep;SEQ.on=true;
+        // the per-target "combo over" timer: only the last target's stays
+        let mi=-1,mt=-1;for(let i=n0;i<RLATER.length;i++)if(RLATER[i].t>mt){mt=RLATER[i].t;mi=i;}if(mi>=0)RLATER.splice(mi,1);
+        // the combo kills: if he's still up after his part, finish him
+        const dur=Math.max(0.3,mt-0.9);rlater(dur+0.1,()=>{const o=tg.d;if(o.alive&&T.length>1){o.fin=1;o.die('combo',true);}});};
+      if(k===0){cxDash(tg.d,0);rlater(window.HUNTON&&tg.dist>1.3?0.16:0,fire);t0=0;}else{const at=t0;cxDash(tg.d,at);rlater(at+0.16,fire);}
+      t0+=0.95;});end=t0+0.6;if(T.length>1){HUD.msg(g.type+'  x'+T.length);}}
+  rlater(end,()=>{SEQ.on=false;SEQ.cine=0;CX.busy=false;$('vig').style.opacity=0;TS=slowmo?0.35:1;const k=T.filter(t=>!t.d.alive).length;if(k>1){HUD.msg(k===2?'DOUBLE KILL':k===3?'TRIPLE KILL':k+' KILLS');CAM.shake=0.6;}});}
+{const OU=onUp;onUp=function(e){const p=PTR.get(e.pointerId);if(!p||p.mode!=='swipe')return OU.call(this,e);
+  PTR.delete(e.pointerId);arms[1].lastD=null;arms[1].cock=0;if(SEQ.on||CX.busy){return;}
+  const gun=!!W.gun;const T=cxTargets(p.path,gun);
+  // classify the shape; a gun shape only has to surround or touch them, not cross them
+  let g=null;try{if(gun&&T.length){const o=T[0].d;CX.fake=pickZone(o,'chest');if(CX.fake){CX.fake.sx=p.path[0][0];CX.fake.sy=p.path[0][1];}}g=gesture(p);}catch(e){console.error(e);}CX.fake=null;
+  if(g){if(CX.pend){CX.pend.cancel=true;CX.pend=null;}if(T.length)cxRun(g,p,T);else if(!gun)SEQ.run(g,p);return;}
+  // not a combo: the swing lands now. A straight diagonal might be the first half of an X, so it waits a moment.
+  const q=p.q;if(!q||!q.length)return;const F=(typeof gFeat==='function')?gFeat(p.path):null;
+  if(F&&F.straight>0.8&&Math.abs(F.dx)>F.md*0.12&&Math.abs(F.dy)>F.md*0.12){const pend={q,cancel:false};CX.pend=pend;rlater(0.28,()=>{if(!pend.cancel)cxFlush(pend.q);if(CX.pend===pend)CX.pend=null;});}
+  else cxFlush(q);};}
+// show who the drawing has caught: brackets over every enemy in the combo, live while you draw
+{const DO=drawOverlay;drawOverlay=function(rdt){DO(rdt);try{let p=null;for(const q of PTR.values())if(q.mode==='swipe')p=q;if(!p||SEQ.on)return;CX.mt=(CX.mt||0)-rdt;if(CX.mt<=0||!CX.mk){CX.mt=0.08;CX.mk=cxTargets(p.path,!!W.gun);}
+  const g=og;g.save();g.lineWidth=2;for(const tg of CX.mk){const o=tg.d;const a=cxScreen(o.p[J.HeadTop_End]),b=cxScreen(o.p[J.Hips]);if(a.z>1)continue;const h=Math.max(30,(b.y-a.y)*1.5),w=h*0.45,cx=a.x,cy=a.y+h*0.42;const c=h*0.18;
+    g.strokeStyle='rgba(255,40,30,0.85)';g.beginPath();for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const x=cx+sx*w/2,y=cy+sy*h/2;g.moveTo(x,y-sy*c*-1*0+(-sy)*c);g.lineTo(x,y);g.lineTo(x-sx*c,y);}g.stroke();}
+  if(CX.mk.length>1){g.fillStyle='rgba(255,60,40,0.9)';g.font='700 13px ui-monospace,Menlo,monospace';g.textAlign='center';g.fillText(CX.mk.length+' IN THE COMBO',innerWidth/2,innerHeight*0.2);}g.restore();}catch(e){}};}
+window.__cx={CX,cxTargets,cxRun};
+{const RS=rateSwing;rateSwing=function(q,wu){if(W.gun)return;return RS.apply(this,arguments);};}
+
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
   const dn=d.clone().normalize();const pole=new V3(0.9*A.side,-0.7,0.15).normalize();pole.addScaledVector(dn,-pole.dot(dn)).normalize();
