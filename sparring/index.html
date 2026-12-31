@@ -6163,6 +6163,39 @@ function cxRun(g,p,T){const gun=!!W.gun;SEQ.on=true;SEQ.cine=1;CSLOW=1;$('vig').
 window.__cx={CX,cxTargets,cxRun};
 {const RS=rateSwing;rateSwing=function(q,wu){if(W.gun)return;return RS.apply(this,arguments);};}
 
+// ================= DESKTOP MOUSE-LOOK =================
+// On a computer the mouse looks around (no button held). Hold the button and the view freezes: your movement then
+// draws / swings / grabs exactly like a thumb, starting from the crosshair. Click once on the game to capture the mouse
+// (pointer lock; a red crosshair shows), ESC gives the cursor back for the menus. Keys 1-9 / 0 switch weapons.
+const DK={fine:!!(window.matchMedia&&matchMedia('(pointer:fine)').matches),locked:false,down:false,vx:0,vy:0,id:77,sens:1,hint:null};
+function dkLook(mx,my){if(window.HUNTON&&typeof HUNT!=='undefined'){HUNT.yaw-=mx*0.0026*DK.sens;HUNT.pitch=clamp(HUNT.pitch-my*0.0022*DK.sens,-0.9,0.5);}else{CAM.orb-=mx*0.0045*DK.sens;}}
+function dkEv(x,y){return {pointerId:DK.id,clientX:x,clientY:y,target:document.body,preventDefault(){},dk:1,pointerType:'dk'};}
+{const OD=onDown,OM=onMove,OU=onUp;
+  // while the mouse is captured, the real (frozen) pointer events are ignored: the virtual cursor drives everything
+  onDown=function(e){if(DK.locked&&!e.dk)return;if(!e.dk&&DK.fine&&!DK.nolock&&e.pointerType==='mouse'&&started&&!(e.target&&e.target.closest&&e.target.closest('.b,#bar,#intro')))return;return OD.call(this,e);};
+  onMove=function(e){if(DK.locked&&!e.dk)return;
+    // not captured: a plain mouse move with no button held also looks around
+    if(!e.dk&&e.pointerType==='mouse'&&DK.fine&&!(e.buttons&1)&&started&&!(e.target&&e.target.closest&&e.target.closest('.b,#bar,#intro'))){dkLook(e.movementX||0,e.movementY||0);}
+    return OM.call(this,e);};
+  onUp=function(e){if(DK.locked&&!e.dk)return;return OU.call(this,e);};}
+document.addEventListener('pointerlockerror',()=>{DK.nolock=true;});
+document.addEventListener('pointerlockchange',()=>{DK.locked=document.pointerLockElement===document.body;if(!DK.locked&&DK.down){DK.down=false;onUp(dkEv(DK.vx,DK.vy));}if(DK.hint)DK.hint.style.opacity=DK.locked?0:0.85;});
+addEventListener('mousedown',e=>{if(!DK.fine||!started||e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest('.b,#bar,#intro'))return;
+  if(!DK.locked){if(DK.nolock)return;try{if(!document.body.requestPointerLock){DK.nolock=true;return;}const r=document.body.requestPointerLock();if(r&&r.catch)r.catch(()=>{DK.nolock=true;});}catch(err){DK.nolock=true;}return;}
+  DK.down=true;DK.vx=innerWidth/2;DK.vy=innerHeight/2;onDown(dkEv(DK.vx,DK.vy));},true);
+addEventListener('mousemove',e=>{if(!DK.locked)return;const mx=e.movementX||0,my=e.movementY||0;
+  if(DK.down){DK.vx=clamp(DK.vx+mx*1.15,2,innerWidth-2);DK.vy=clamp(DK.vy+my*1.15,2,innerHeight-2);onMove(dkEv(DK.vx,DK.vy));}else dkLook(mx,my);},true);
+addEventListener('mouseup',e=>{if(!DK.locked||!DK.down||e.button!==0)return;DK.down=false;onUp(dkEv(DK.vx,DK.vy));DK.vx=innerWidth/2;DK.vy=innerHeight/2;},true);
+addEventListener('keydown',e=>{if(!started||e.repeat)return;const k=e.code.match(/^Digit(\d)$/);if(k){const i=(+k[1]+9)%10;if(WEAPONS[i])setWeapon(WEAPONS[i]);}
+  if(e.code==='KeyN'&&!window.HUNTON)spawn();});
+// crosshair (captured) and the hint
+{const DO=drawOverlay;drawOverlay=function(rdt){DO(rdt);if(!DK.locked)return;const g=og;const x=DK.down?DK.vx:innerWidth/2,y=DK.down?DK.vy:innerHeight/2;g.save();g.strokeStyle='rgba(255,70,50,0.9)';g.lineWidth=2;
+  g.beginPath();if(DK.down){g.arc(x,y,6,0,7);}else{g.moveTo(x-9,y);g.lineTo(x-3,y);g.moveTo(x+3,y);g.lineTo(x+9,y);g.moveTo(x,y-9);g.lineTo(x,y-3);g.moveTo(x,y+3);g.lineTo(x,y+9);}g.stroke();g.restore();};}
+setTimeout(()=>{if(!DK.fine)return;const h=document.createElement('div');h.textContent='CLICK TO LOOK WITH THE MOUSE · HOLD THE BUTTON TO SWING / DRAW COMBOS · ESC FOR MENUS · 1-0 WEAPONS';
+  h.style.cssText='position:fixed;left:50%;bottom:118px;transform:translateX(-50%);font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#f3d6cc;background:rgba(20,6,4,.6);padding:5px 9px;border-radius:4px;pointer-events:none;z-index:30;opacity:.85;transition:opacity .3s;white-space:nowrap';
+  document.body.appendChild(h);DK.hint=h;},500);
+window.__dk=DK;
+
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
   const dn=d.clone().normalize();const pole=new V3(0.9*A.side,-0.7,0.15).normalize();pole.addScaledVector(dn,-pole.dot(dn)).normalize();
