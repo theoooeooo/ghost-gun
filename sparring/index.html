@@ -5515,7 +5515,7 @@ const PA={};
 function makeArms(){const w=new THREE.Group();scene.add(w);const model=THREE.SkeletonUtils.clone(avatarGLTF.scene);w.add(model);
   model.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;
     if(!/Body/.test(o.material.name)||!o.isSkinnedMesh){o.visible=false;return;}o.material=o.material.clone();o.material.side=THREE.DoubleSide;
-    if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.55;o.material.color.multiplyScalar(0.72);PA.skin=o.material;PA.skin0=o.material.color.clone();}
+    if(/Outfit_Top/.test(o.material.name)){o.material.color.setHex(0x0e1011);o.material.map=null;o.material.roughness=0.95;o.material.metalness=0;o.material.envMapIntensity=0.2;}else{o.material.roughness=0.5;o.material.color.setRGB(0.3,0.17,0.11);PA.skin=o.material;PA.skin0=o.material.color.clone();}
     const g=o.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,idx=g.index,bones=o.skeleton.bones;const ok=new Uint8Array(si.count);
     for(let v=0;v<si.count;v++){let bw=-1,bi=0;for(let k=0;k<4;k++){const x=GC(sw,v,k);if(x>bw){bw=x;bi=GC(si,v,k);}}ok[v]=/^(Left|Right)(ForeArm|Hand)/.test(bones[bi].name.replace(/^mixamorig:?/,''))?1:0;}
     const keep=[];for(let t=0;t<idx.count;t+=3){const a=idx.getX(t),b=idx.getX(t+1),c=idx.getX(t+2);if(ok[a]&&ok[b]&&ok[c])keep.push(a,b,c);}const ng=g.clone();ng.setIndex(keep);o.geometry=ng;});
@@ -6066,6 +6066,7 @@ Object.assign(Dummy.prototype,{handPose(dt){if(!this.rig||!this.model)return;if(
       const ax=nhAxes(h);const g=-ax.pm.y;flex=0.25+0.55*Math.max(0,g)-0.25*Math.max(0,-g);}
     else if(atkHand||this.guard>0.35){curl=1;th=0.95;flex=-0.05;dev=0.12;stiff=14;// fist: knuckles forward, palm turned in toward the centre line
       palm=mid.clone().sub(hp).setY(0).normalize().addScaledVector(NH_V3.set(0,-1,0),0.25).normalize();}
+    else if(typeof GG!=='undefined'&&GG.d===this){curl=0.92;th=0.85;flex=0.1;stiff=16;palm=null;}// clenched round your gun barrel
     else if(grab&&grab.w>0.15){curl=0.38;th=0.25;flex=-0.15;stiff=11;// pressing on the wound: palm flat onto it, fingers spread a little and clawing in
       palm=grab.pt.clone().sub(hp);const sp=P[J.Spine].clone().sub(hp);palm.addScaledVector(sp,0.6);palm.normalize();h.splay=Math.max(h.splay,0.25*grab.w);}
     else if(this.zombie){curl=0.62;th=0.4;flex=-0.25;dev=-0.1;stiff=7;// claws: palm down, fingers hooked
@@ -6219,6 +6220,62 @@ const ADQ={steps:[2,1.75,1.5,1.25,1,0.85,0.7],i:0,ema:16,slow:0,fast:0,last:0};
   ADQ.last=now;return FR(now);};}
 window.__adq=ADQ;
 
+// ================= GUN GRAB: he goes for your gun =================
+// Stand too close with a gun and he lunges, gets both hands on the barrel and fights you for it.
+// Swipe hard (any direction, fast) to wrench it free, or tap to fire point blank while he yanks the muzzle around.
+// Lose the tug-of-war and he rips the gun out of your hands and hits you; you get it back a few seconds later.
+const GG={d:null,t:0,meter:0,cd:3,lim:3,lost:null,el:null};
+function ggMuzzle(out){const m=WMESH[W.id];if(!m||!m.userData.muz)return out.copy(camera.position);m.updateWorldMatrix(true,false);return m.localToWorld(out.copy(m.userData.muz));}
+function ggUI(on){if(!GG.el){const e=document.createElement('div');e.style.cssText='position:fixed;left:50%;top:26%;transform:translateX(-50%);width:min(70vw,320px);z-index:40;pointer-events:none;text-align:center;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#ffd9cc;text-shadow:0 1px 2px #000';
+  e.innerHTML='<div id="ggT">HE GRABBED YOUR GUN</div><div style="margin-top:5px;height:9px;background:rgba(30,0,0,.7);border:1px solid rgba(255,90,70,.8)"><div id="ggB" style="height:100%;width:0;background:#e8412c"></div></div><div style="margin-top:4px;font-size:9px;opacity:.85">SWIPE HARD TO WRENCH IT FREE · TAP TO SHOOT</div>';document.body.appendChild(e);GG.el=e;}
+  GG.el.style.display=on?'block':'none';}
+function ggStart(d){GG.d=d;GG.t=0;GG.meter=0;GG.lim=window.HUNTON?2.8:3.3;d.atk=null;d.ggT=0;d.alert=Math.max(d.alert||0,6);ggUI(true);HUD.msg('GUN GRAB');voice&&voice(d,'pain');sfx('flesh',{vol:0.3,rate:0.8});CAM.shake=Math.max(CAM.shake,0.5);}
+function ggEnd(){const d=GG.d;GG.d=null;GG.cd=4.5;ggUI(false);if(d){d.hgrab=null;}}
+function ggWin(){const d=GG.d;ggEnd();if(!d)return;const away=d.p[J.Spine2].clone().sub(camera.position).setY(0).normalize();
+  for(const n of ['Spine2','Neck','Head','LeftHand','RightHand'])d.addVel(J[n],away.clone().multiplyScalar(2.6).add(new V3(0,0.3,0)));d.stun=(d.stun||0)+0.9;d.hitCount++;
+  HUD.msg('WRENCHED FREE');CAM.shake=0.6;thump(80,0.15,0.6);const h=pickZone(d,'head');if(h&&d.alive)rlater(0.12,()=>strike(h,1.35,true,{n:W.id==='shotgun'?'STOCK':'WHIP',pw:1,arc:'side',big:1}));}
+function ggLose(){const d=GG.d;ggEnd();if(!d)return;const gun=W;HUD.msg('DISARMED');HUD.sub('HE TORE IT OUT OF YOUR HANDS');playerHit();
+  try{setWeapon(WEAPONS.find(w=>w.id==='fists'));}catch(e){}GG.lost=gun.id;GG.cd=7;
+  // shoves you back with it
+  if(window.HUNTON&&typeof HUNT!=='undefined'){const away=camera.position.clone().sub(d.p[J.Spine2]).setY(0).normalize();HUNT.pos.addScaledVector(away,0.35);}
+  later(3.5,()=>{if(GG.lost){const w=WEAPONS.find(x=>x.id===GG.lost);GG.lost=null;if(w&&W.id==='fists'){setWeapon(w);HUD.sub('GOT YOUR GUN BACK');}}});}
+// his hands go to the barrel and hold on; he steps in
+{const TG=Dummy.prototype.targets;Dummy.prototype.targets=function(dt,first){TG.call(this,dt,first);if(first||GG.d!==this)return;try{
+  const T=this.T;const mz=ggMuzzle(new V3());const back=camera.position.clone().sub(mz).normalize();const mid=mz.clone().addScaledVector(back,W.id==='shotgun'?0.2:0.07);
+  const tug=Math.sin(GG.t*9)*0.05;const side=new V3(1,0,0).applyQuaternion(camera.quaternion);
+  const pL=mz.clone().addScaledVector(side,0.03+tug),pR=mid.clone().addScaledVector(side,-0.03+tug);
+  this.ggT=(this.ggT||0)+dt;const k=Math.min(1,this.ggT*5);const lean=camera.position.clone().sub(T[J.Spine2]).setY(0).normalize();for(const n of ['Spine2','Neck','Head','HeadTop_End','LeftArm','RightArm'])T[J[n]].addScaledVector(lean,(window.HUNTON?0.22:0.24)*k);T[J.LeftHand].lerp(pL,k);T[J.RightHand].lerp(pR,k);
+  for(const n of ['LeftForeArm','RightForeArm'])T[J[n]].lerp(T[J[n]].clone().lerp(mid,0.35),k);
+  this.hgrab={Left:{pt:pL,w:2.2},Right:{pt:pR,w:2.2}};this.guard=0;this.atk=null;}catch(e){console.error(e);}};}
+// the tick: start, struggle, win, lose
+{const TK=tick;tick=function(rdt){TK(rdt);try{GG.cd-=rdt;
+  if(!GG.d){if(W.gun&&GG.cd<=0&&!SEQ.on&&!(typeof CX!=='undefined'&&CX.busy)){for(const d of dummies){if(!d.alive||d.conscious===false||d.fallen||d.rise)continue;
+      const dist=Math.hypot(d.p[J.Spine2].x-camera.position.x,d.p[J.Spine2].z-camera.position.z);const ready=window.HUNTON?(d.aware!==false&&dist<1.25):((d.hitCount>0||d.alert>0)&&dist<1.7);
+      if(ready&&Math.random()<rdt*(window.HUNTON?0.9:0.45)){ggStart(d);break;}}}return;}
+  const d=GG.d;if(!d.alive||d.fallen||d.conscious===false||!W.gun){if(!d.alive)HUD.msg('LET GO');ggEnd();return;}
+  GG.t+=rdt;GG.meter=Math.max(0,GG.meter-rdt*0.12);
+  // he steps in close
+  const cp=camera.position;const dv=new V3(cp.x-d.root.x,0,cp.z-d.root.z);const dl=dv.length();if(window.HUNTON&&dl>0.82){dv.normalize();d.rootV.x+=(dv.x*1.6-d.rootV.x)*Math.min(1,rdt*6);d.rootV.z+=(dv.z*1.6-d.rootV.z)*Math.min(1,rdt*6);}
+  if(!window.HUNTON)CAM.lunge=Math.max(CAM.lunge||0,0.55);arms[1].pos.z-=0.03;
+  // your gun gets yanked around
+  const A=arms[1];const tug=0.022+0.03*Math.min(1,GG.t/GG.lim);A.pos.x+=Math.sin(GG.t*11)*tug;A.pos.y+=Math.cos(GG.t*7.3)*tug*0.7;A.pos.z-=0.012;CAM.shake=Math.max(CAM.shake,0.22);
+  const b=document.getElementById('ggB');if(b)b.style.width=Math.round(Math.min(1,GG.meter)*100)+'%';const tt=document.getElementById('ggT');if(tt)tt.textContent='HE GRABBED YOUR GUN · '+Math.max(0,GG.lim-GG.t).toFixed(1);
+  if(GG.meter>=1)ggWin();else if(GG.t>GG.lim)ggLose();}catch(e){console.error(e);}};}
+// input during the struggle: swipes pull, taps shoot; no combos while he's on your gun
+{const OM=onMove;onMove=function(e){const p=PTR.get(e.pointerId);if(GG.d&&p&&(!(typeof DK!=='undefined'&&DK.locked)||e.dk)){const dx=e.clientX-p.x,dy=e.clientY-p.y;const now=performance.now();const dtm=Math.max(4,now-(p.ggt||p.t0));p.ggt=now;
+    p.x=e.clientX;p.y=e.clientY;const md=Math.min(innerWidth,innerHeight);const seg=Math.hypot(dx,dy)/md;const spd=seg/(dtm/1000);if(Math.hypot(e.clientX-p.x0,e.clientY-p.y0)>14)p.mode='gg';
+    if(spd>0.9){GG.meter+=seg*(window.HUNTON?0.55:0.6);arms[1].pos.x+=dx/md*0.08;arms[1].pos.y-=dy/md*0.08;trails.push({x:p.x,y:p.y,t:now,px:p.x-dx,py:p.y-dy});}return;}
+  return OM.call(this,e);};}
+{const OU=onUp;onUp=function(e){const p=PTR.get(e.pointerId);if(GG.d&&p&&(!(typeof DK!=='undefined'&&DK.locked)||e.dk)){PTR.delete(e.pointerId);
+    if(p.mode!=='gg'&&W.gun){const d=GG.d;const zn=Math.random()<0.62?(Math.random()<0.5?'chest':'gut'):(Math.random()<0.5?'forearm':'head');const h=pickZone(d,zn);GUN.cd=0;
+      if(h){const s=zonePoint(h,new V3()).project(camera);fireGun((s.x+1)/2*innerWidth+rnd(-18,18),(1-s.y)/2*innerHeight+rnd(-18,18));}else fireGun(p.x,p.y);GG.meter+=0.34;d.stun=(d.stun||0)+0.2;}
+    return;}
+  return OU.call(this,e);};}
+// a grabbing hand closes around the barrel
+{const HP=Dummy.prototype.handPose;Dummy.prototype.handPose=function(dt){if(GG.d===this&&this.NH){for(const sd of ['Left','Right']){const h=this.NH[sd];if(h)h.ggk=1;}}
+  const r=HP.call(this,dt);return r;};}
+window.__gg={GG,ggStart,ggWin,ggLose};
+
 function solveArm(A,S,T){ // two-bone IK in camera space; T = fist centre
   const L1=PA.L1,L2=PA.L2;const toT=_v.subVectors(T,S);const fwd=toT.clone().normalize();const Wr=T.clone().addScaledVector(fwd,-0.075);const d=new V3().subVectors(Wr,S);let dl=d.length();const reach=L1+L2-0.003;if(dl>reach){d.multiplyScalar(reach/dl);dl=reach;}
   const dn=d.clone().normalize();const pole=new V3(0.9*A.side,-0.7,0.15).normalize();pole.addScaledVector(dn,-pole.dot(dn)).normalize();
@@ -6344,10 +6401,13 @@ const MOVES={
  katana:[{n:'THRUST',pw:1},{n:'CUT',pw:1.2,cut:1},{n:'CUT',pw:1.3,cut:1},{n:'CUT',pw:1.45,cut:1},{n:'CLEAVE',pw:1.8,cut:1,big:1}]};
 function chainMove(){const now=performance.now()/1000;if(now-CHAIN.t<0.62&&CHAIN.w===W.id)CHAIN.n++;else CHAIN.n=1;CHAIN.t=now;CHAIN.w=W.id;const L=MOVES[W.id];const mv=L[Math.min(CHAIN.n-1,L.length-1)];
   if(CHAIN.n>=2)HUD.chain(CHAIN.n,mv.n);return mv;}
-function strike(h,pw,force,mv){const fist=W.id==='fists';const A=arms[fist?(punchSide=1-punchSide):1];if(!force&&A.st&&A.st.k==='strike'&&A.st.t<A.st.wind+A.st.go*0.6)return;
+function strike(h,pw,force,mv){const fist=W.id==='fists';const A0=arms[fist?1-punchSide:1];
+  // a tap that comes while the last blow is still on its way isn't dropped: it's buffered and thrown the moment that blow lands
+  if(!force&&!fist&&A0.st&&A0.st.k==='strike'&&A0.st.t<A0.st.wind+A0.st.go*0.6){if(!A0.buf){A0.buf=1;rlater(Math.max(0.02,A0.st.wind+A0.st.go*0.6-A0.st.t+0.01),()=>{A0.buf=0;strike(h,pw,false,mv);});}return;}
+  const A=arms[fist?(punchSide=1-punchSide):1];if(!force&&A.st&&A.st.k==='strike'&&A.st.t<A.st.wind+A.st.go*0.6){if(!A.buf){A.buf=1;rlater(Math.max(0.02,A.st.wind+A.st.go*0.6-A.st.t+0.01),()=>{A.buf=0;strike(h,pw,false,mv);});}return;}
   mv=mv||{n:'HIT',pw:1};const quick=CHAIN.n>1?0.65:1;
   if(mv.cut&&W.blade&&h.d){autoSlash(h,(pw||W.swing)*mv.pw,mv);return;}
-  const wind=(W.heavy?0.14:0.05)*quick*(mv.big?1.4:1),go=(W.heavy?0.09:0.06)*(mv.big?1.15:1);
+  const wind=(W.heavy?0.12:0.035)*quick*(mv.big?1.4:1),go=(W.heavy?0.08:0.05)*(mv.big?1.15:1);
   // a hand coming round from the side, from below or from above
   const arc=mv.arc==='side'?new V3(0.32*A.side,0.02,0.12):mv.arc==='up'?new V3(0.05*A.side,-0.3,0.05):mv.arc==='down'?new V3(0.08*A.side,0.38,0.1):new V3(0,0,0);
   A.st={k:'strike',t:0,wind,go,ret:W.heavy?0.3:0.16,h,pw:(pw||W.tap)*mv.pw,mv,arc,done:false};whoosh(mv.big?2:1,W.heavy||mv.big);
